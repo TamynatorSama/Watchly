@@ -91,6 +91,42 @@ class WatchHistoryItem {
     );
   }
 
+  /// Stable identifier for deduplicating a movie or TV show across devices.
+  String get uniqueKey => '${isMovie ? 'm' : 't'}_$tmdbId';
+
+  /// Serialize to a Supabase `watch_history` table row.
+  Map<String, dynamic> toSupabaseRow(String userId) {
+    return {
+      'user_id': userId,
+      'tmdb_id': tmdbId,
+      'is_movie': isMovie,
+      'title': title,
+      'poster_path': posterPath,
+      'backdrop_path': backdropPath,
+      'vote_average': voteAverage,
+      'release_date': releaseDate,
+      'season': season,
+      'episode': episode,
+      'last_watched': lastWatched.toUtc().toIso8601String(),
+    };
+  }
+
+  /// Deserialize from a Supabase `watch_history` table row.
+  factory WatchHistoryItem.fromSupabaseRow(Map<String, dynamic> row) {
+    return WatchHistoryItem(
+      tmdbId: (row['tmdb_id'] as num).toInt(),
+      title: (row['title'] as String?) ?? '',
+      posterPath: row['poster_path'] as String?,
+      backdropPath: row['backdrop_path'] as String?,
+      voteAverage: (row['vote_average'] as num?)?.toDouble() ?? 0.0,
+      releaseDate: (row['release_date'] as String?) ?? '',
+      isMovie: (row['is_movie'] as bool?) ?? true,
+      season: (row['season'] as num?)?.toInt() ?? 1,
+      episode: (row['episode'] as num?)?.toInt() ?? 1,
+      lastWatched: DateTime.parse(row['last_watched'] as String).toLocal(),
+    );
+  }
+
   /// Encode list to JSON string for storage
   static String encodeList(List<WatchHistoryItem> items) {
     return jsonEncode(items.map((item) => item.toJson()).toList());

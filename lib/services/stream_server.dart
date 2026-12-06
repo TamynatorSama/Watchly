@@ -24,6 +24,7 @@ enum StreamServer {
     required bool isMovie,
     int season = 1,
     int episode = 1,
+    bool autoPlayNext = true,
   }) {
     final path = isMovie ? 'movie/$tmdbId' : 'tv/$tmdbId/$season/$episode';
     return switch (this) {
@@ -33,7 +34,7 @@ enum StreamServer {
             '${isMovie ? '' : '&nextbutton=true'}',
       StreamServer.vidy =>
         'https://www.vidy.st/$path?color=$_accent&autoplay=true'
-            '${isMovie ? '' : '&nextEpisode=true&episodeSelector=true&autoplayNextEpisode=true'}',
+            '${isMovie ? '' : '&nextEpisode=true&episodeSelector=true&autoplayNextEpisode=$autoPlayNext'}',
     };
   }
 

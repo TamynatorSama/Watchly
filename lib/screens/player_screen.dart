@@ -6,8 +6,10 @@ import '../core/theme.dart';
 import '../main.dart'; // Import routeObserver
 import '../models/media_item.dart';
 import '../services/ad_guard.dart';
+import '../services/app_settings_service.dart';
 import '../services/stream_server.dart';
 import '../services/watch_history_service.dart';
+import '../widgets/shimmer_loading.dart';
 
 class PlayerScreen extends StatefulWidget {
   final int tmdbId;
@@ -107,6 +109,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
       isMovie: widget.isMovie,
       season: _season,
       episode: _episode,
+      autoPlayNext: AppSettingsService.current.autoPlayNext,
     );
     _controller.loadRequest(Uri.parse(url));
   }
@@ -227,11 +230,8 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
 
             if (_loadFailed) Positioned.fill(child: _buildLoadFailed()),
 
-            // Loading Indicator
-            if (_isLoading)
-              const Center(
-                child: CircularProgressIndicator(color: AppTheme.primaryAccent),
-              ),
+            // Loading Shimmer
+            if (_isLoading) const Positioned.fill(child: PlayerShimmer()),
 
             // Back + server buttons - always visible in both orientations
             Positioned(

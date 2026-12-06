@@ -8,6 +8,7 @@ import '../services/watch_history_service.dart';
 import '../services/my_list_service.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/movie_poster_card.dart';
+import '../widgets/shimmer_loading.dart';
 import 'player_screen.dart';
 
 class MovieDetailsScreen extends StatefulWidget {
@@ -477,10 +478,8 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
           ),
         ),
         _isLoadingDetails
-            ? const SizedBox(
-                width: 40,
-                height: 14,
-                child: LinearProgressIndicator(color: AppTheme.primaryAccent),
+            ? const ShimmerEffect(
+                child: ShimmerBox(width: 48, height: 14, borderRadius: 6),
               )
             : Text(
                 _runtime > 0 ? _formatRuntime(_runtime) : 'N/A',
@@ -620,11 +619,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
 
         // Episode list
         if (_isLoadingEpisodes)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(color: AppTheme.primaryAccent),
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: EpisodesShimmer(itemCount: 3),
           )
         else
           ..._episodes.map((ep) => _buildEpisodeCard(ep)),
@@ -804,12 +801,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
   // ============================================================
   Widget _buildReviewsList() {
     if (_isLoadingDetails) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(color: AppTheme.primaryAccent),
-        ),
-      );
+      return const DetailsSectionShimmer(compact: true);
     }
 
     if (_reviews.isEmpty) {

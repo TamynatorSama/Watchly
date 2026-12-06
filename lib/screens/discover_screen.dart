@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../core/constants.dart';
 import '../models/media_item.dart';
 import '../services/tmdb_service.dart';
+import '../widgets/shimmer_loading.dart';
 import 'movie_details_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -219,8 +220,29 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 Expanded(
                   child: _isLoading
                       ? const Center(
-                          child: CircularProgressIndicator(
-                            color: AppTheme.primaryAccent,
+                          child: ShimmerEffect(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ShimmerBox(
+                                  width: 260,
+                                  height: 380,
+                                  borderRadius: 24,
+                                ),
+                                SizedBox(height: 20),
+                                ShimmerBox(
+                                  width: 190,
+                                  height: 20,
+                                  borderRadius: 6,
+                                ),
+                                SizedBox(height: 10),
+                                ShimmerBox(
+                                  width: 120,
+                                  height: 14,
+                                  borderRadius: 6,
+                                ),
+                              ],
+                            ),
                           ),
                         )
                       : _items.isEmpty

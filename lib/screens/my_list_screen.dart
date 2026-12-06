@@ -3,6 +3,7 @@ import '../core/constants.dart';
 import '../core/theme.dart';
 import '../models/media_item.dart';
 import '../services/my_list_service.dart';
+import '../widgets/shimmer_loading.dart';
 import 'movie_details_screen.dart';
 
 class MyListScreen extends StatefulWidget {
@@ -50,8 +51,9 @@ class _MyListScreenState extends State<MyListScreen> {
         ),
       ),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.primaryAccent),
+          ? const PosterGridShimmer(
+              crossAxisCount: 3,
+              childAspectRatio: 0.65,
             )
           : _items.isEmpty
               ? Center(

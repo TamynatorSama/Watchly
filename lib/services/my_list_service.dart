@@ -6,6 +6,13 @@ import '../models/media_item.dart';
 class MyListService {
   static const String _storageKey = 'my_list';
 
+  /// Incremented whenever My List is modified so screens stay in sync.
+  static final ValueNotifier<int> revisionNotifier = ValueNotifier<int>(0);
+
+  static void _notifyChanged() {
+    revisionNotifier.value = revisionNotifier.value + 1;
+  }
+
   /// Get all saved items
   Future<List<MediaItem>> getMyList() async {
     final prefs = await SharedPreferences.getInstance();
@@ -43,6 +50,7 @@ class MyListService {
 
     list.insert(0, _itemToJson(item));
     await prefs.setString(_storageKey, json.encode(list));
+    _notifyChanged();
   }
 
   /// Remove an item from the list
@@ -54,6 +62,7 @@ class MyListService {
       (entry) => entry['id'] == tmdbId && entry['is_movie'] == isMovie,
     );
     await prefs.setString(_storageKey, json.encode(list));
+    _notifyChanged();
   }
 
   /// Toggle an item in the list (add if not present, remove if present)
@@ -66,6 +75,13 @@ class MyListService {
       await addToList(item);
       return true; // added
     }
+  }
+
+  /// Clear all saved items from My List
+  Future<void> clearList() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_storageKey);
+    _notifyChanged();
   }
 
   Future<List<Map<String, dynamic>>> _getRawList(SharedPreferences prefs) async {

@@ -4,6 +4,7 @@ import '../models/genre.dart';
 import '../models/media_item.dart';
 import '../services/tmdb_service.dart';
 import '../widgets/poster_image.dart';
+import '../widgets/shimmer_loading.dart';
 import 'movie_details_screen.dart';
 
 class GenreMoviesScreen extends StatefulWidget {
@@ -53,7 +54,12 @@ class _GenreMoviesScreenState extends State<GenreMoviesScreen> {
         iconTheme: IconThemeData(color: Colors.white),
       ),
       body: _isLoading
-          ? Center(child: CircularProgressIndicator(color: Colors.redAccent))
+          ? const PosterGridShimmer(
+              crossAxisCount: 3,
+              childAspectRatio: 0.65,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            )
           : GridView.builder(
               padding: EdgeInsets.all(16.0),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

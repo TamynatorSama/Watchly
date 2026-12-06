@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/media_item.dart';
+import '../models/watch_history_item.dart';
 import '../services/tmdb_service.dart';
 import '../services/watch_history_service.dart';
 import '../services/my_list_service.dart';
+import '../services/supabase_service.dart';
 import '../core/constants.dart';
 import '../core/theme.dart';
 import 'movie_details_screen.dart';
 import 'player_screen.dart';
 import '../widgets/movie_poster_card.dart';
 import '../widgets/poster_image.dart';
+import '../widgets/shimmer_loading.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,7 +30,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<MediaItem> _top10Movies = []; // Top 10 popular
   List<MediaItem> _top10TVShows = []; // Top 10 TV shows
   List<MediaItem> _newReleases = []; // Trending TV / new content
-  List<MediaItem> _continueWatching = [];
+  List<WatchHistoryItem> _continueWatching = [];
 
   bool _isLoading = true;
   bool _loadFailed = false;
@@ -42,6 +45,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WatchHistoryService.revisionNotifier.addListener(_refreshWatchHistory);
+    MyListService.revisionNotifier.addListener(_checkHeroInList);
     _heroPageController = PageController();
     _fetchData();
   }
@@ -49,6 +54,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WatchHistoryService.revisionNotifier.removeListener(_refreshWatchHistory);
+    MyListService.revisionNotifier.removeListener(_checkHeroInList);
     _heroTimer?.cancel();
     _heroPageController.dispose();
     super.dispose();
@@ -57,6 +64,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (SupabaseService.isSignedIn) {
+        SupabaseService.syncIfStale();
+      }
       _refreshWatchHistory();
     }
   }
@@ -88,7 +98,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ]);
 
       final history = await _watchHistoryService.getWatchHistory();
-      final historyItems = history.map((h) => h.toMediaItem()).toList();
       if (!mounted) return;
 
       setState(() {
@@ -97,7 +106,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _top10Movies = results[1].take(10).toList();
         _newReleases = results[2];
         _top10TVShows = results[3].take(10).toList();
-        _continueWatching = historyItems.take(5).toList();
+        _continueWatching = history.take(10).toList();
         _isLoading = false;
       });
 
@@ -118,8 +127,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final history = await _watchHistoryService.getWatchHistory();
     if (!mounted) return;
     setState(() {
-      _continueWatching = history.map((h) => h.toMediaItem()).take(5).toList();
+      _continueWatching = history.take(10).toList();
     });
+  }
+
+  Future<void> _handlePullToRefresh() async {
+    if (SupabaseService.isSignedIn) {
+      await SupabaseService.syncNow();
+    }
+    await _fetchData();
   }
 
   Future<void> _checkHeroInList() async {
@@ -148,11 +164,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: AppTheme.primaryAccent),
-        ),
-      );
+      return const Scaffold(body: HomeShimmer());
     }
 
     if (_loadFailed) {
@@ -190,31 +202,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     return Scaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeroSection(),
-            if (_continueWatching.isNotEmpty) ...[
+      body: RefreshIndicator(
+        color: AppTheme.primaryAccent,
+        backgroundColor: AppTheme.backgroundSecondary,
+        onRefresh: _handlePullToRefresh,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeroSection(),
+              if (_continueWatching.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                _buildSectionHeader('Continue Watching'),
+                const SizedBox(height: 16),
+                _buildContinueWatchingList(),
+              ],
               const SizedBox(height: 24),
-              _buildSectionHeader('Continue Watching'),
+              _buildSectionHeader('Top 10 Movies This Week'),
               const SizedBox(height: 16),
-              _buildContinueWatchingList(),
+              _buildTop10List(),
+              const SizedBox(height: 28),
+              _buildSectionHeader('Top 10 TV Shows'),
+              const SizedBox(height: 16),
+              _buildTop10List(isTV: true),
+              const SizedBox(height: 28),
+              _buildSectionHeader('New Releases'),
+              const SizedBox(height: 16),
+              _buildPosterList(_newReleases),
+              const SizedBox(height: 40),
             ],
-            const SizedBox(height: 24),
-            _buildSectionHeader('Top 10 Movies This Week'),
-            const SizedBox(height: 16),
-            _buildTop10List(),
-            const SizedBox(height: 28),
-            _buildSectionHeader('Top 10 TV Shows'),
-            const SizedBox(height: 16),
-            _buildTop10List(isTV: true),
-            const SizedBox(height: 28),
-            _buildSectionHeader('New Releases'),
-            const SizedBox(height: 16),
-            _buildPosterList(_newReleases),
-            const SizedBox(height: 40),
-          ],
+          ),
         ),
       ),
     );
@@ -418,19 +436,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // ============================================================
   // SECTION HEADER
   // ============================================================
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(String title, {VoidCallback? onSeeAll}) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(title, style: Theme.of(context).textTheme.headlineSmall),
-          Text(
-            'See all',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppTheme.primaryAccent),
-          ),
+          if (onSeeAll != null)
+            GestureDetector(
+              onTap: onSeeAll,
+              child: Text(
+                'See all',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppTheme.primaryAccent),
+              ),
+            ),
         ],
       ),
     );
@@ -559,7 +581,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildContinueWatchingCard(MediaItem item) {
+  Widget _buildContinueWatchingCard(WatchHistoryItem entry) {
+    final item = entry.toMediaItem();
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -586,12 +609,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               child: PosterImage(item.posterPath),
             ),
 
+            // Episode badge (top-left) for TV shows
+            if (!entry.isMovie)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.78),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: AppTheme.primaryAccent.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: Text(
+                    'S${entry.season} • E${entry.episode}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+
             // Remove button (top-right)
             Positioned(
               top: 6,
               right: 6,
               child: GestureDetector(
-                onTap: () => _removeFromWatchHistory(item),
+                onTap: () => _removeFromWatchHistory(entry),
                 child: Container(
                   width: 28,
                   height: 28,
@@ -665,10 +716,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _removeFromWatchHistory(MediaItem item) async {
+  Future<void> _removeFromWatchHistory(WatchHistoryItem entry) async {
     await _watchHistoryService.removeFromHistory(
-      item.id,
-      isMovie: item.isMovie,
+      entry.tmdbId,
+      isMovie: entry.isMovie,
     );
     _refreshWatchHistory();
   }

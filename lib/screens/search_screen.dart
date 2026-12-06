@@ -4,6 +4,7 @@ import '../models/media_item.dart';
 import '../services/tmdb_service.dart';
 import '../core/constants.dart';
 import '../core/theme.dart';
+import '../widgets/shimmer_loading.dart';
 import 'movie_details_screen.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -261,10 +262,10 @@ class _SearchScreenState extends State<SearchScreen> {
             // Results grid
             Expanded(
               child: _isLoading || _isLoadingTrending
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: AppTheme.primaryAccent,
-                      ),
+                  ? const PosterGridShimmer(
+                      crossAxisCount: 3,
+                      childAspectRatio: 0.62,
+                      padding: EdgeInsets.symmetric(horizontal: 16),
                     )
                   : displayItems.isEmpty && _query.isNotEmpty
                       ? Center(

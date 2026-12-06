@@ -1,7 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'core/platform_utils.dart';
 import 'core/theme.dart';
+import 'pc/pc_navigation.dart';
+import 'services/app_settings_service.dart';
+import 'services/profile_service.dart';
+import 'services/supabase_service.dart';
 import 'widgets/main_navigation.dart';
 
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -9,13 +15,20 @@ final RouteObserver<ModalRoute<void>> routeObserver =
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Ensure the app starts in portrait mode
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  // Lock orientation to portrait on mobile only; let desktop/web resize freely.
+  if (!PlatformUtils.isDesktopOS && !kIsWeb) {
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
 
   await dotenv.load(fileName: ".env");
+  await Future.wait([
+    AppSettingsService().loadSettings(),
+    ProfileService().loadProfile(),
+  ]);
+  await SupabaseService.initialize();
   runApp(const MyApp());
 }
 
@@ -25,11 +38,15 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Streamly',
+      title: 'Watchly',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       navigatorObservers: [routeObserver],
-      home: const MainNavigation(),
+      home: Builder(
+        builder: (context) => PlatformUtils.isPc(context)
+            ? const PcNavigation()
+            : const MainNavigation(),
+      ),
     );
   }
 }
