@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/local_profile.dart';
+import 'my_list_service.dart';
 import 'profile_service.dart';
 import 'watch_history_service.dart';
 
@@ -368,6 +369,7 @@ class SupabaseService {
 
     try {
       await WatchHistoryService().syncWithCloud();
+      await MyListService().syncWithCloud();
       authNotifier.value = authNotifier.value.copyWith(
         isSyncing: false,
         lastSyncedAt: DateTime.now(),
@@ -380,7 +382,7 @@ class SupabaseService {
         '42501' =>
           'Cloud sync permission denied. Re-run supabase_schema.sql in your Supabase SQL Editor.',
         '42P01' =>
-          'Cloud table watch_history not found. Run supabase_schema.sql in your Supabase SQL Editor.',
+          'Cloud sync table not found. Run supabase_schema.sql in your Supabase SQL Editor.',
         _ => 'Sync failed. Check your connection and try again.',
       };
       authNotifier.value = authNotifier.value.copyWith(

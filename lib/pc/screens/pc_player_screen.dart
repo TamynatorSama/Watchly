@@ -39,6 +39,10 @@ class PcPlayerScreen extends StatefulWidget {
 }
 
 class _PcPlayerScreenState extends State<PcPlayerScreen> {
+  /// Native channel in windows/runner/flutter_window.cpp that turns the
+  /// app window itself fullscreen (borderless, covering the taskbar).
+  static const _windowChannel = MethodChannel('watchly/window');
+
   StreamServer? _server;
   late int _season = widget.season;
   late int _episode = widget.episode;
@@ -53,6 +57,10 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
   bool _winReady = false;
   StreamSubscription<win_wv.LoadingState>? _winLoadingSub;
   StreamSubscription<String>? _winUrlSub;
+  StreamSubscription<bool>? _winFullScreenSub;
+
+  /// True while the video inside the WebView is in fullscreen.
+  bool _isFullScreen = false;
 
   // macOS webview_flutter controller
   WebViewController? _macController;
@@ -87,8 +95,9 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     try {
       await controller.initialize();
       await controller.setBackgroundColor(Colors.black);
-      await controller
-          .setPopupWindowPolicy(win_wv.WebviewPopupWindowPolicy.deny);
+      await controller.setPopupWindowPolicy(
+        win_wv.WebviewPopupWindowPolicy.deny,
+      );
       await controller.addScriptToExecuteOnDocumentCreated(AdGuard.script);
 
       _winLoadingSub = controller.loadingState.listen((state) {
@@ -102,6 +111,12 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
       });
 
       _winUrlSub = controller.url.listen(_handleUrlChanged);
+
+      // The player's fullscreen button only fills the WebView; follow it
+      // with the app window so the video covers the whole screen.
+      _winFullScreenSub = controller.containsFullScreenElementChanged.listen(
+        _setFullScreen,
+      );
 
       if (!mounted) return;
       setState(() => _winReady = true);
@@ -193,6 +208,27 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     }
   }
 
+  void _setFullScreen(bool fullScreen) {
+    if (fullScreen == _isFullScreen) return;
+    _isFullScreen = fullScreen;
+    if (mounted) setState(() {});
+    _windowChannel
+        .invokeMethod<void>('setFullScreen', fullScreen)
+        .catchError((Object e) => debugPrint('setFullScreen failed: $e'));
+  }
+
+  /// Escape leaves fullscreen first; a second press leaves the player.
+  void _onEscape() {
+    if (_isFullScreen) {
+      _winController
+          ?.executeScript('document.exitFullscreen()')
+          .catchError((_) {});
+      _setFullScreen(false);
+    } else {
+      Navigator.maybePop(context);
+    }
+  }
+
   void _switchServer(StreamServer server) {
     server.savePreferred();
     _loadUrl(server);
@@ -252,6 +288,12 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
   void dispose() {
     _winLoadingSub?.cancel();
     _winUrlSub?.cancel();
+    _winFullScreenSub?.cancel();
+    if (_isFullScreen) {
+      _windowChannel
+          .invokeMethod<void>('setFullScreen', false)
+          .catchError((_) {});
+    }
     if (_winInitStarted && _winController != null) {
       _winController!.dispose().catchError((_) {});
     }
@@ -263,10 +305,7 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     final title = widget.mediaItem?.title ?? 'Now Playing';
 
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.maybePop(context),
-      },
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _onEscape},
       child: Focus(
         autofocus: true,
         child: Scaffold(
@@ -274,193 +313,198 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
           body: Column(
             children: [
               // ===== DESKTOP PLAYER TOP BAR =====
-              Container(
-                height: 58,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF12121A),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.08),
+              // Hidden in fullscreen so the video takes the whole screen.
+              if (!_isFullScreen)
+                Container(
+                  height: 58,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF12121A),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.08),
+                      ),
                     ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    // Back button
-                    TextButton.icon(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded, size: 19),
-                      label: const Text('Back'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-                    Container(
-                      width: 1,
-                      height: 22,
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                    const SizedBox(width: 16),
-
-                    // Title + Episode badge
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              title,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (!widget.isMovie) ...[
-                            const SizedBox(width: 10),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryAccent
-                                    .withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: AppTheme.primaryAccent
-                                      .withValues(alpha: 0.45),
-                                ),
-                              ),
-                              child: Text(
-                                'S$_season • E$_episode',
-                                style: const TextStyle(
-                                  color: AppTheme.primaryAccent,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-
-                    // Prev / Next Episode controls for TV shows
-                    if (!widget.isMovie) ...[
-                      IconButton(
-                        tooltip: 'Previous Episode',
-                        onPressed:
-                            _episode > 1 ? () => _changeEpisode(-1) : null,
-                        icon: const Icon(Icons.skip_previous_rounded),
-                        color: Colors.white,
-                      ),
-                      IconButton(
-                        tooltip: 'Next Episode',
-                        onPressed: () => _changeEpisode(1),
-                        icon: const Icon(Icons.skip_next_rounded),
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-
-                    // Server Switcher Pills
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.backgroundSecondary,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.08),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final server in StreamServer.values)
-                            MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              child: GestureDetector(
-                                onTap: () => _switchServer(server),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 150),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _server == server
-                                        ? AppTheme.primaryAccent
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(7),
-                                  ),
-                                  child: Text(
-                                    server.label,
-                                    style: TextStyle(
-                                      color: _server == server
-                                          ? Colors.white
-                                          : AppTheme.textSecondary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(width: 10),
-
-                    // Reload button
-                    if (PlatformUtils.isWindows || PlatformUtils.isMacOS)
-                      IconButton(
-                        tooltip: 'Reload Stream',
-                        onPressed: _server != null
-                            ? () => _loadUrl(_server!)
-                            : null,
-                        icon: const Icon(
-                          Icons.refresh_rounded,
-                          color: Colors.white70,
-                          size: 20,
-                        ),
-                      ),
-
-                    // Open in external browser
-                    Tooltip(
-                      message: 'Open in External Browser',
-                      child: OutlinedButton.icon(
-                        onPressed: _openInExternalBrowser,
-                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                        label: const Text('Browser'),
-                        style: OutlinedButton.styleFrom(
+                  child: Row(
+                    children: [
+                      // Back button
+                      TextButton.icon(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                        label: const Text('Back'),
+                        style: TextButton.styleFrom(
                           foregroundColor: Colors.white,
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.16),
-                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 8,
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+
+                      const SizedBox(width: 12),
+                      Container(
+                        width: 1,
+                        height: 22,
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
+                      const SizedBox(width: 16),
+
+                      // Title + Episode badge
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (!widget.isMovie) ...[
+                              const SizedBox(width: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primaryAccent.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: AppTheme.primaryAccent.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Text(
+                                  'S$_season • E$_episode',
+                                  style: const TextStyle(
+                                    color: AppTheme.primaryAccent,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+
+                      // Prev / Next Episode controls for TV shows
+                      if (!widget.isMovie) ...[
+                        IconButton(
+                          tooltip: 'Previous Episode',
+                          onPressed: _episode > 1
+                              ? () => _changeEpisode(-1)
+                              : null,
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          color: Colors.white,
+                        ),
+                        IconButton(
+                          tooltip: 'Next Episode',
+                          onPressed: () => _changeEpisode(1),
+                          icon: const Icon(Icons.skip_next_rounded),
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+
+                      // Server Switcher Pills
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: AppTheme.backgroundSecondary,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final server in StreamServer.values)
+                              MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  onTap: () => _switchServer(server),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _server == server
+                                          ? AppTheme.primaryAccent
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(7),
+                                    ),
+                                    child: Text(
+                                      server.label,
+                                      style: TextStyle(
+                                        color: _server == server
+                                            ? Colors.white
+                                            : AppTheme.textSecondary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(width: 10),
+
+                      // Reload button
+                      if (PlatformUtils.isWindows || PlatformUtils.isMacOS)
+                        IconButton(
+                          tooltip: 'Reload Stream',
+                          onPressed: _server != null
+                              ? () => _loadUrl(_server!)
+                              : null,
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            color: Colors.white70,
+                            size: 20,
+                          ),
+                        ),
+
+                      // Open in external browser
+                      Tooltip(
+                        message: 'Open in External Browser',
+                        child: OutlinedButton.icon(
+                          onPressed: _openInExternalBrowser,
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text('Browser'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.16),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
 
               // ===== VIDEO STAGE =====
               Expanded(
@@ -484,7 +528,8 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
       return _buildFallbackView(
         icon: Icons.cloud_off_rounded,
         heading: "${_server?.label ?? 'Stream'} couldn't load",
-        subtitle: _errorMessage ??
+        subtitle:
+            _errorMessage ??
             'Try switching servers above or launch the stream directly in your browser.',
       );
     }
@@ -538,9 +583,9 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
               const SizedBox(height: 10),
               Text(
                 subtitle,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      height: 1.5,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(height: 1.5),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
