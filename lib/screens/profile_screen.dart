@@ -33,10 +33,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.backgroundSecondary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
-          'Sign Out?',
-          style: TextStyle(color: Colors.white),
-        ),
+        title: const Text('Sign Out?', style: TextStyle(color: Colors.white)),
         content: const Text(
           'You will switch back to Guest Mode. Your local watch history on this device will remain available.',
           style: TextStyle(color: AppTheme.textSecondary),
@@ -152,9 +149,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(
-                            builder: (_) => const AuthScreen(),
-                          ),
+                          MaterialPageRoute(builder: (_) => const AuthScreen()),
                         );
                       },
                     )
@@ -225,9 +220,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openEditProfile(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const EditProfileScreen(),
-      ),
+      MaterialPageRoute(builder: (context) => const EditProfileScreen()),
     );
   }
 

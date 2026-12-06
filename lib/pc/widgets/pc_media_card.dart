@@ -248,9 +248,7 @@ class _PcMediaCardState extends State<PcMediaCard> {
                                   width: 28,
                                   height: 28,
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(
-                                      alpha: 0.78,
-                                    ),
+                                    color: Colors.black.withValues(alpha: 0.78),
                                     shape: BoxShape.circle,
                                     border: Border.all(
                                       color: Colors.white.withValues(
@@ -303,8 +301,9 @@ class _PcMediaCardState extends State<PcMediaCard> {
               width: widget.width,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize:
-                    boundedHeight ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisSize: boundedHeight
+                    ? MainAxisSize.max
+                    : MainAxisSize.min,
                 children: [
                   // Poster frame: flexes to available height in grids to avoid overflow
                   if (boundedHeight)
@@ -319,12 +318,12 @@ class _PcMediaCardState extends State<PcMediaCard> {
                   Text(
                     widget.item.title,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: _hovered
-                              ? AppTheme.textPrimary
-                              : AppTheme.textPrimary.withValues(alpha: 0.92),
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13.5,
-                        ),
+                      color: _hovered
+                          ? AppTheme.textPrimary
+                          : AppTheme.textPrimary.withValues(alpha: 0.92),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -333,9 +332,9 @@ class _PcMediaCardState extends State<PcMediaCard> {
                     Text(
                       '$year • ${widget.item.isMovie ? 'Movie' : 'TV Series'}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                            fontSize: 12,
-                          ),
+                        color: AppTheme.textSecondary,
+                        fontSize: 12,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -381,8 +380,8 @@ class _PcWideBackdropCardState extends State<PcWideBackdropCard> {
     final imageUrl = widget.item.backdropPath != null
         ? '${ApiConstants.tmdbBackdropUrl}${widget.item.backdropPath}'
         : (widget.item.posterPath != null
-            ? '${ApiConstants.tmdbImageBaseUrl}${widget.item.posterPath}'
-            : null);
+              ? '${ApiConstants.tmdbImageBaseUrl}${widget.item.posterPath}'
+              : null);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -518,8 +517,9 @@ class _PcWideBackdropCardState extends State<PcWideBackdropCard> {
                                   color: Colors.black.withValues(alpha: 0.78),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
-                                    color: AppTheme.primaryAccent
-                                        .withValues(alpha: 0.55),
+                                    color: AppTheme.primaryAccent.withValues(
+                                      alpha: 0.55,
+                                    ),
                                   ),
                                 ),
                                 child: Text(

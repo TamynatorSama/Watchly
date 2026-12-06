@@ -45,11 +45,7 @@ class LocalOnlyBanner extends StatelessWidget {
               color: AppTheme.primaryAccent.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
-              icon,
-              color: AppTheme.primaryAccent,
-              size: 20,
-            ),
+            child: Icon(icon, color: AppTheme.primaryAccent, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -59,17 +55,17 @@ class LocalOnlyBanner extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   message,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppTheme.textSecondary,
-                        height: 1.45,
-                      ),
+                    color: AppTheme.textSecondary,
+                    height: 1.45,
+                  ),
                 ),
               ],
             ),

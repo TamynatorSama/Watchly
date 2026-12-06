@@ -25,13 +25,16 @@ enum StreamServer {
     int season = 1,
     int episode = 1,
     bool autoPlayNext = true,
+    int startAtSeconds = 0,
   }) {
+    // Vidy has no start parameter; the injected progress script seeks it.
+    final startAt = startAtSeconds > 0 ? '&startAt=$startAtSeconds' : '';
     final path = isMovie ? 'movie/$tmdbId' : 'tv/$tmdbId/$season/$episode';
     return switch (this) {
       StreamServer.vidLink =>
         'https://vidlink.pro/$path?primaryColor=$_accent&secondaryColor=$_accentDark'
             '&autoplay=true&icons=vid&title=true&poster=true'
-            '${isMovie ? '' : '&nextbutton=true'}',
+            '${isMovie ? '' : '&nextbutton=true'}$startAt',
       StreamServer.vidy =>
         'https://www.vidy.st/$path?color=$_accent&autoplay=true'
             '${isMovie ? '' : '&nextEpisode=true&episodeSelector=true&autoplayNextEpisode=$autoPlayNext'}',

@@ -141,7 +141,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _checkHeroInList() async {
     if (_featuredMovies.isEmpty) return;
     final item = _featuredMovies[_currentHeroPage];
-    final inList = await _myListService.isInList(item.id, isMovie: item.isMovie);
+    final inList = await _myListService.isInList(
+      item.id,
+      isMovie: item.isMovie,
+    );
     if (mounted) setState(() => _currentHeroInList = inList);
   }
 
@@ -297,7 +300,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               );
             },
           ),
-
 
           // Bottom content: title + genre + buttons + dots
           Positioned(
@@ -515,8 +517,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppTheme.primaryAccent.withValues(alpha:
-                                    0.9,
+                                  color: AppTheme.primaryAccent.withValues(
+                                    alpha: 0.9,
                                   ),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
@@ -584,6 +586,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildContinueWatchingCard(WatchHistoryItem entry) {
     final item = entry.toMediaItem();
     return GestureDetector(
+      // Details has a Continue button that resumes where you stopped.
       onTap: () {
         Navigator.push(
           context,

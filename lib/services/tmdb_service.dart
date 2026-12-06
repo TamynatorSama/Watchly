@@ -14,17 +14,18 @@ class TmdbService {
   final http.Client _client = http.Client();
 
   Map<String, String> get _headers => {
-        'Authorization': 'Bearer ${ApiConstants.tmdbApiKey}',
-        'accept': 'application/json',
-      };
+    'Authorization': 'Bearer ${ApiConstants.tmdbApiKey}',
+    'accept': 'application/json',
+  };
 
   /// GETs a TMDB endpoint. Query values are URL-encoded for us.
   Future<Map<String, dynamic>> _get(
     String path, {
     Map<String, String>? query,
   }) async {
-    final uri = Uri.parse('${ApiConstants.tmdbBaseUrl}$path')
-        .replace(queryParameters: query);
+    final uri = Uri.parse(
+      '${ApiConstants.tmdbBaseUrl}$path',
+    ).replace(queryParameters: query);
     final response = await _client
         .get(uri, headers: _headers)
         .timeout(const Duration(seconds: 15));
@@ -146,13 +147,15 @@ class TmdbService {
     final data = await _get('/${_type(isMovie)}/$id/reviews');
     return (data['results'] as List? ?? [])
         .take(10)
-        .map((r) => {
-              'author': r['author'] ?? 'Anonymous',
-              'rating': r['author_details']?['rating'],
-              'content': r['content'] ?? '',
-              'created_at': r['created_at'] ?? '',
-              'avatar_path': r['author_details']?['avatar_path'],
-            })
+        .map(
+          (r) => {
+            'author': r['author'] ?? 'Anonymous',
+            'rating': r['author_details']?['rating'],
+            'content': r['content'] ?? '',
+            'created_at': r['created_at'] ?? '',
+            'avatar_path': r['author_details']?['avatar_path'],
+          },
+        )
         .toList();
   }
 
@@ -161,11 +164,13 @@ class TmdbService {
     final data = await _get('/tv/$id');
     final seasons = (data['seasons'] as List? ?? [])
         .where((s) => ((s['season_number'] as int?) ?? 0) > 0) // Skip specials
-        .map((s) => <String, dynamic>{
-              'season_number': s['season_number'],
-              'name': s['name'],
-              'episode_count': s['episode_count'],
-            })
+        .map(
+          (s) => <String, dynamic>{
+            'season_number': s['season_number'],
+            'name': s['name'],
+            'episode_count': s['episode_count'],
+          },
+        )
         .toList();
     return {
       'number_of_seasons': data['number_of_seasons'] ?? 1,
@@ -180,13 +185,15 @@ class TmdbService {
   ) async {
     final data = await _get('/tv/$tvId/season/$seasonNumber');
     return (data['episodes'] as List? ?? [])
-        .map((e) => <String, dynamic>{
-              'episode_number': e['episode_number'],
-              'name': e['name'] ?? 'Episode ${e['episode_number']}',
-              'overview': e['overview'] ?? '',
-              'still_path': e['still_path'],
-              'runtime': e['runtime'] ?? 0,
-            })
+        .map(
+          (e) => <String, dynamic>{
+            'episode_number': e['episode_number'],
+            'name': e['name'] ?? 'Episode ${e['episode_number']}',
+            'overview': e['overview'] ?? '',
+            'still_path': e['still_path'],
+            'runtime': e['runtime'] ?? 0,
+          },
+        )
         .toList();
   }
 }

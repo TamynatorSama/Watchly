@@ -11,7 +11,11 @@ class GenreMoviesScreen extends StatefulWidget {
   final Genre genre;
   final bool isMovie;
 
-  const GenreMoviesScreen({required this.genre, this.isMovie = true, super.key});
+  const GenreMoviesScreen({
+    required this.genre,
+    this.isMovie = true,
+    super.key,
+  });
 
   @override
   State<GenreMoviesScreen> createState() => _GenreMoviesScreenState();
@@ -30,8 +34,10 @@ class _GenreMoviesScreenState extends State<GenreMoviesScreen> {
 
   Future<void> _fetchGenreItems() async {
     try {
-      final items = await _tmdbService.getByGenre(widget.genre.id,
-          isMovie: widget.isMovie);
+      final items = await _tmdbService.getByGenre(
+        widget.genre.id,
+        isMovie: widget.isMovie,
+      );
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -48,8 +54,10 @@ class _GenreMoviesScreenState extends State<GenreMoviesScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: Text(widget.genre.name,
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(
+          widget.genre.name,
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.black,
         iconTheme: IconThemeData(color: Colors.white),
       ),

@@ -13,12 +13,21 @@ void main() {
         final url = server.url(tmdbId: 1, isMovie: true);
         expect(decide(url), NavigationDecision.navigate, reason: url);
       }
-      expect(decide('https://www.vidy.st/tv/1/1/2'), NavigationDecision.navigate);
+      expect(
+        decide('https://www.vidy.st/tv/1/1/2'),
+        NavigationDecision.navigate,
+      );
     });
 
     test('blocks popups and redirects to any other site', () {
-      expect(decide('https://unknown-ads.example/x'), NavigationDecision.prevent);
-      expect(decide('https://vidlink.pro.evil.com/'), NavigationDecision.prevent);
+      expect(
+        decide('https://unknown-ads.example/x'),
+        NavigationDecision.prevent,
+      );
+      expect(
+        decide('https://vidlink.pro.evil.com/'),
+        NavigationDecision.prevent,
+      );
       expect(decide('about:blank'), NavigationDecision.prevent);
       expect(decide('intent://x#Intent;end'), NavigationDecision.prevent);
     });
@@ -26,16 +35,25 @@ void main() {
 
   group('AdGuard embedded frames', () {
     test('allows normal frames', () {
-      expect(decide('https://cdn.example/player', mainFrame: false),
-          NavigationDecision.navigate);
-      expect(decide('about:blank', mainFrame: false), NavigationDecision.navigate);
+      expect(
+        decide('https://cdn.example/player', mainFrame: false),
+        NavigationDecision.navigate,
+      );
+      expect(
+        decide('about:blank', mainFrame: false),
+        NavigationDecision.navigate,
+      );
     });
 
     test('blocks ad networks and app redirects', () {
-      expect(decide('https://a.adsterra.com/x', mainFrame: false),
-          NavigationDecision.prevent);
-      expect(decide('market://details?id=x', mainFrame: false),
-          NavigationDecision.prevent);
+      expect(
+        decide('https://a.adsterra.com/x', mainFrame: false),
+        NavigationDecision.prevent,
+      );
+      expect(
+        decide('market://details?id=x', mainFrame: false),
+        NavigationDecision.prevent,
+      );
     });
   });
 
@@ -45,8 +63,12 @@ void main() {
         StreamServer.vidLink.url(tmdbId: 550, isMovie: true),
         startsWith('https://vidlink.pro/movie/550?'),
       );
-      final tv = StreamServer.vidLink
-          .url(tmdbId: 1399, isMovie: false, season: 2, episode: 3);
+      final tv = StreamServer.vidLink.url(
+        tmdbId: 1399,
+        isMovie: false,
+        season: 2,
+        episode: 3,
+      );
       expect(tv, startsWith('https://vidlink.pro/tv/1399/2/3?'));
       expect(tv, contains('nextbutton=true'));
     });
@@ -55,8 +77,12 @@ void main() {
       final movie = StreamServer.vidy.url(tmdbId: 550, isMovie: true);
       expect(movie, startsWith('https://www.vidy.st/movie/550?'));
       expect(movie, isNot(contains('nextEpisode')));
-      final tv =
-          StreamServer.vidy.url(tmdbId: 1399, isMovie: false, season: 2, episode: 3);
+      final tv = StreamServer.vidy.url(
+        tmdbId: 1399,
+        isMovie: false,
+        season: 2,
+        episode: 3,
+      );
       expect(tv, startsWith('https://www.vidy.st/tv/1399/2/3?'));
       expect(tv, contains('nextEpisode=true'));
     });

@@ -7,6 +7,7 @@ import '../main.dart'; // Import routeObserver
 import '../models/media_item.dart';
 import '../services/ad_guard.dart';
 import '../services/app_settings_service.dart';
+import '../services/playback_progress.dart';
 import '../services/stream_server.dart';
 import '../services/watch_history_service.dart';
 import '../widgets/shimmer_loading.dart';
@@ -18,12 +19,17 @@ class PlayerScreen extends StatefulWidget {
   final int episode;
   final MediaItem? mediaItem; // Optional: for saving to watch history
 
+  /// Continue Watching: play whichever episode was watched last, on any
+  /// device, instead of [season]/[episode] if the history says otherwise.
+  final bool resumeLatestEpisode;
+
   const PlayerScreen({
     required this.tmdbId,
     this.isMovie = true,
     this.season = 1,
     this.episode = 1,
     this.mediaItem,
+    this.resumeLatestEpisode = false,
     super.key,
   });
 
@@ -45,22 +51,34 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
   bool _isLoading = true;
   bool _loadFailed = false;
 
+  late final PlaybackProgressTracker _progress = PlaybackProgressTracker(
+    item: widget.mediaItem,
+    season: () => _season,
+    episode: () => _episode,
+  );
+
+  /// Where the next page load should start playing, in seconds.
+  int _startAt = 0;
+
   @override
   void initState() {
     super.initState();
-    _saveProgress();
 
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
+      ..addJavaScriptChannel(
+        PlaybackProgress.channelName,
+        onMessageReceived: (m) => _progress.handleMessage(m.message),
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           // Inject the popup blocker as early as possible and keep
           // re-applying while the page loads (it skips itself once set).
-          onPageStarted: (String url) => _injectAdGuard(),
-          onProgress: (int progress) => _injectAdGuard(),
+          onPageStarted: (String url) => _injectScripts(),
+          onProgress: (int progress) => _injectScripts(),
           onPageFinished: (String url) {
-            _injectAdGuard();
+            _injectScripts();
             if (mounted) setState(() => _isLoading = false);
           },
           onWebResourceError: (WebResourceError error) {
@@ -93,12 +111,32 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
       platform.setMediaPlaybackRequiresUserGesture(false);
     }
 
-    StreamServer.loadPreferred().then((server) {
-      if (mounted) _load(server);
-    });
+    _start();
+  }
+
+  /// Picks up the latest saved position (from any device) before the first
+  /// load, and only then records this title as being watched, so an older
+  /// local entry can't overwrite a newer position from the cloud.
+  Future<void> _start() async {
+    final serverFuture = StreamServer.loadPreferred();
+    final entry = await WatchHistoryService().refreshEntryFromCloud(
+      widget.tmdbId,
+      isMovie: widget.isMovie,
+    );
+    if (widget.resumeLatestEpisode && entry != null && !widget.isMovie) {
+      _season = entry.season;
+      _episode = entry.episode;
+    }
+    _startAt =
+        entry?.resumePositionFor(season: _season, episode: _episode) ?? 0;
+    _saveProgress();
+    final server = await serverFuture;
+    if (mounted) _load(server);
   }
 
   void _load(StreamServer server) {
+    // Reloading or switching server carries on from where playback got to.
+    if (_progress.positionSeconds > 0) _startAt = _progress.positionSeconds;
     setState(() {
       _server = server;
       _isLoading = true;
@@ -110,6 +148,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
       season: _season,
       episode: _episode,
       autoPlayNext: AppSettingsService.current.autoPlayNext,
+      startAtSeconds: _startAt,
     );
     _controller.loadRequest(Uri.parse(url));
   }
@@ -119,8 +158,11 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     _load(server);
   }
 
-  void _injectAdGuard() {
+  void _injectScripts() {
     _controller.runJavaScript(AdGuard.script).catchError((_) {});
+    _controller
+        .runJavaScript(PlaybackProgress.injection(_startAt))
+        .catchError((_) {});
   }
 
   void _saveProgress() {
@@ -152,6 +194,8 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     if (season == _season && episode == _episode) return;
 
     debugPrint('Episode changed: S$season E$episode');
+    _progress.resetForNewVideo();
+    _startAt = 0;
     _season = season;
     _episode = episode;
     _saveProgress();
@@ -166,6 +210,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
   @override
   void dispose() {
     routeObserver.unsubscribe(this);
+    _progress.dispose();
     _exitPlayerMode();
     super.dispose();
   }
@@ -224,9 +269,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
         body: Stack(
           children: [
             // WebView fills the entire screen
-            Positioned.fill(
-              child: WebViewWidget(controller: _controller),
-            ),
+            Positioned.fill(child: WebViewWidget(controller: _controller)),
 
             if (_loadFailed) Positioned.fill(child: _buildLoadFailed()),
 

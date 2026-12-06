@@ -57,7 +57,9 @@ class OnlineSyncBanner extends StatelessWidget {
             : (isSignedIn ? const Color(0xFF26A69A) : AppTheme.primaryAccent);
 
         final title = isSignedIn
-            ? (hasError ? 'Cloud Sync Needs Attention' : 'Online Cloud Sync Active')
+            ? (hasError
+                  ? 'Cloud Sync Needs Attention'
+                  : 'Online Cloud Sync Active')
             : 'Online Version • Cloud Sync Available';
 
         String subtitle;
@@ -89,9 +91,7 @@ class OnlineSyncBanner extends StatelessWidget {
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: accentColor.withValues(alpha: 0.4),
-            ),
+            border: Border.all(color: accentColor.withValues(alpha: 0.4)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,8 +107,8 @@ class OnlineSyncBanner extends StatelessWidget {
                   hasError
                       ? Icons.cloud_off_rounded
                       : (isSignedIn
-                          ? Icons.cloud_done_rounded
-                          : Icons.cloud_sync_rounded),
+                            ? Icons.cloud_done_rounded
+                            : Icons.cloud_sync_rounded),
                   color: accentColor,
                   size: 21,
                 ),
@@ -121,17 +121,17 @@ class OnlineSyncBanner extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                            height: 1.45,
-                          ),
+                        color: AppTheme.textSecondary,
+                        height: 1.45,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Wrap(

@@ -16,37 +16,40 @@ void main() {
   });
 
   group('WatchHistoryService.mergeHistories', () {
-    test('pushes local-only guest history up and pulls remote-only history down', () {
-      final t1 = DateTime.utc(2026, 12, 1, 10, 0);
-      final t2 = DateTime.utc(2026, 12, 2, 15, 0);
+    test(
+      'pushes local-only guest history up and pulls remote-only history down',
+      () {
+        final t1 = DateTime.utc(2026, 12, 1, 10, 0);
+        final t2 = DateTime.utc(2026, 12, 2, 15, 0);
 
-      final localOnly = WatchHistoryItem(
-        tmdbId: 101,
-        title: 'Local Movie',
-        voteAverage: 8.1,
-        releaseDate: '2024-01-01',
-        isMovie: true,
-        lastWatched: t2,
-      );
-      final remoteOnly = WatchHistoryItem(
-        tmdbId: 202,
-        title: 'PC Show',
-        voteAverage: 8.9,
-        releaseDate: '2023-05-10',
-        isMovie: false,
-        season: 2,
-        episode: 4,
-        lastWatched: t1,
-      );
+        final localOnly = WatchHistoryItem(
+          tmdbId: 101,
+          title: 'Local Movie',
+          voteAverage: 8.1,
+          releaseDate: '2024-01-01',
+          isMovie: true,
+          lastWatched: t2,
+        );
+        final remoteOnly = WatchHistoryItem(
+          tmdbId: 202,
+          title: 'PC Show',
+          voteAverage: 8.9,
+          releaseDate: '2023-05-10',
+          isMovie: false,
+          season: 2,
+          episode: 4,
+          lastWatched: t1,
+        );
 
-      final result = WatchHistoryService.mergeHistories(
-        local: [localOnly],
-        remote: [remoteOnly],
-      );
+        final result = WatchHistoryService.mergeHistories(
+          local: [localOnly],
+          remote: [remoteOnly],
+        );
 
-      expect(result.merged.map((e) => e.tmdbId).toList(), [101, 202]);
-      expect(result.toUpload.map((e) => e.tmdbId).toList(), [101]);
-    });
+        expect(result.merged.map((e) => e.tmdbId).toList(), [101, 202]);
+        expect(result.toUpload.map((e) => e.tmdbId).toList(), [101]);
+      },
+    );
 
     test('resolves conflicts by keeping the newest lastWatched timestamp', () {
       final older = DateTime.utc(2026, 12, 1, 10, 0);

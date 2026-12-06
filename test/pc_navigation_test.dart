@@ -11,11 +11,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: PcNavigation(),
-      ),
-    );
+    await tester.pumpWidget(const MaterialApp(home: PcNavigation()));
     await tester.pump();
     final initialError = tester.takeException();
     if (initialError != null) {

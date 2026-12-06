@@ -2,11 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:movie_streaming_app/services/my_list_service.dart';
 
 Map<String, dynamic> entry(int id, DateTime addedAt, {bool isMovie = true}) => {
-      'id': id,
-      'title': 'T$id',
-      'is_movie': isMovie,
-      'added_at': addedAt.toIso8601String(),
-    };
+  'id': id,
+  'title': 'T$id',
+  'is_movie': isMovie,
+  'added_at': addedAt.toIso8601String(),
+};
 
 void main() {
   final t0 = DateTime.utc(2026, 1, 1);

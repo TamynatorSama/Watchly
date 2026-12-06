@@ -51,8 +51,9 @@ class AuthSnapshot {
       displayName: clearUser ? null : (displayName ?? this.displayName),
       isSyncing: isSyncing ?? this.isSyncing,
       lastSyncedAt: clearUser ? null : (lastSyncedAt ?? this.lastSyncedAt),
-      lastSyncError:
-          clearSyncError ? null : (lastSyncError ?? this.lastSyncError),
+      lastSyncError: clearSyncError
+          ? null
+          : (lastSyncError ?? this.lastSyncError),
     );
   }
 }
@@ -104,15 +105,17 @@ class SupabaseService {
     String key = '';
     try {
       url = (dotenv.env['SUPABASE_URL'] ?? '').trim();
-      key = (dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
-              dotenv.env['SUPABASE_ANON_KEY'] ??
-              '')
-          .trim();
+      key =
+          (dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
+                  dotenv.env['SUPABASE_ANON_KEY'] ??
+                  '')
+              .trim();
     } catch (_) {
       // dotenv not loaded (e.g. unit/widget tests).
     }
 
-    final hasValidConfig = url.isNotEmpty &&
+    final hasValidConfig =
+        url.isNotEmpty &&
         key.isNotEmpty &&
         (url.startsWith('https://') || url.startsWith('http://')) &&
         !url.contains('your-project');
@@ -164,7 +167,8 @@ class SupabaseService {
       return;
     }
 
-    final metadataName = (user.userMetadata?['display_name'] as String?)?.trim();
+    final metadataName = (user.userMetadata?['display_name'] as String?)
+        ?.trim();
     authNotifier.value = authNotifier.value.copyWith(
       isConfigured: _initialized,
       isSignedIn: true,
@@ -179,7 +183,8 @@ class SupabaseService {
   /// Syncs display name (if local is still default) and pushes/pulls watch
   /// history seamlessly whenever a user signs in or restores a session.
   static Future<bool> _onUserAuthenticated(User user) async {
-    final metadataName = (user.userMetadata?['display_name'] as String?)?.trim();
+    final metadataName = (user.userMetadata?['display_name'] as String?)
+        ?.trim();
     if (metadataName != null && metadataName.isNotEmpty) {
       final profileService = ProfileService();
       final local = await profileService.loadProfile();

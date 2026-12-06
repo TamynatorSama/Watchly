@@ -54,8 +54,9 @@ class AppSettings {
 class AppSettingsService {
   static const String _storageKey = 'local_app_settings_v1';
 
-  static final ValueNotifier<AppSettings> notifier =
-      ValueNotifier<AppSettings>(AppSettings.defaults);
+  static final ValueNotifier<AppSettings> notifier = ValueNotifier<AppSettings>(
+    AppSettings.defaults,
+  );
 
   static AppSettings get current => notifier.value;
 

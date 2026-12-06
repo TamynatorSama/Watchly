@@ -112,8 +112,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
       final tvDetails = await _tmdbService.getTvDetails(widget.item.id);
       final seasons = tvDetails['seasons'] as List<Map<String, dynamic>>;
       if (mounted && seasons.isNotEmpty) {
-        final hasLastSeason =
-            seasons.any((s) => s['season_number'] == _lastSeason);
+        final hasLastSeason = seasons.any(
+          (s) => s['season_number'] == _lastSeason,
+        );
         setState(() {
           _seasons = seasons;
           _selectedSeason = hasLastSeason
@@ -249,10 +250,7 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                           const SizedBox(width: 40),
 
                           // Right Sidebar Column (Cast)
-                          Expanded(
-                            flex: 3,
-                            child: _buildCastSidebar(context),
-                          ),
+                          Expanded(flex: 3, child: _buildCastSidebar(context)),
                         ],
                       ),
                     ),
@@ -329,9 +327,7 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                             ignoring: !_showStickyBar,
                             child: Text(
                               widget.item.title,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
+                              style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.bold),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -346,8 +342,10 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                           ignoring: !_showStickyBar,
                           child: ElevatedButton.icon(
                             onPressed: () => _play(),
-                            icon:
-                                const Icon(Icons.play_arrow_rounded, size: 19),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 19,
+                            ),
                             label: Text(
                               widget.item.isMovie
                                   ? 'Watch Now'
@@ -470,9 +468,7 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                         const SizedBox(height: 6),
                         Text(
                           widget.item.title,
-                          style: Theme.of(context)
-                              .textTheme
-                              .displayLarge
+                          style: Theme.of(context).textTheme.displayLarge
                               ?.copyWith(
                                 fontSize: 38,
                                 fontWeight: FontWeight.bold,
@@ -484,9 +480,7 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                           const SizedBox(height: 8),
                           Text(
                             'Directed by ${_directors.map((d) => d.name).join(', ')}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   color: AppTheme.primaryAccent,
                                   fontWeight: FontWeight.w600,
@@ -519,7 +513,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                                 label: _formatRuntime(_runtime),
                               ),
                             _MetaPill(
-                              label: widget.item.isMovie ? 'Movie' : 'TV Series',
+                              label: widget.item.isMovie
+                                  ? 'Movie'
+                                  : 'TV Series',
                             ),
                             if (!widget.item.isMovie && _seasons.isNotEmpty)
                               _MetaPill(
@@ -538,9 +534,7 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                             _overview.isNotEmpty
                                 ? _overview
                                 : 'No storyline available.',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
+                            style: Theme.of(context).textTheme.bodyLarge
                                 ?.copyWith(
                                   color: Colors.white.withValues(alpha: 0.85),
                                   height: 1.65,
@@ -588,14 +582,17 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                                 size: 20,
                               ),
                               label: Text(
-                                _isInMyList ? 'Saved in My List' : 'Add to My List',
+                                _isInMyList
+                                    ? 'Saved in My List'
+                                    : 'Add to My List',
                               ),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: _isInMyList
                                     ? AppTheme.primaryAccent
                                     : Colors.white,
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.06),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.06,
+                                ),
                                 side: BorderSide(
                                   color: _isInMyList
                                       ? AppTheme.primaryAccent
@@ -632,9 +629,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
           children: [
             Text(
               'Episodes',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const Spacer(),
             // Season dropdown
@@ -717,9 +714,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
       children: [
         Text(
           'Reviews (${_reviews.length})',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
         if (_isLoadingDetails)
@@ -750,9 +747,7 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.backgroundSecondary,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.07),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -761,8 +756,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                     children: [
                       CircleAvatar(
                         radius: 16,
-                        backgroundColor:
-                            AppTheme.primaryAccent.withValues(alpha: 0.25),
+                        backgroundColor: AppTheme.primaryAccent.withValues(
+                          alpha: 0.25,
+                        ),
                         child: Text(
                           author.isNotEmpty ? author[0].toUpperCase() : '?',
                           style: const TextStyle(
@@ -790,7 +786,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.textHighlight.withValues(alpha: 0.14),
+                            color: AppTheme.textHighlight.withValues(
+                              alpha: 0.14,
+                            ),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -847,9 +845,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
         children: [
           Text(
             'Top Cast',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 16),
           if (_cast.isEmpty)
@@ -858,7 +856,9 @@ class _PcMovieDetailsScreenState extends State<PcMovieDetailsScreen> {
               style: TextStyle(color: AppTheme.textSecondary),
             )
           else
-            ..._cast.take(10).map(
+            ..._cast
+                .take(10)
+                .map(
                   (actor) => Padding(
                     padding: const EdgeInsets.only(bottom: 14),
                     child: Row(
@@ -996,8 +996,8 @@ class _HoverableEpisodeRowState extends State<_HoverableEpisodeRow> {
             color: widget.isCurrent
                 ? AppTheme.primaryAccent.withValues(alpha: 0.15)
                 : (_hovered
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : AppTheme.backgroundSecondary),
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : AppTheme.backgroundSecondary),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: widget.isCurrent || _hovered

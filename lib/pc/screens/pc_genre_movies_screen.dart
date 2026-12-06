@@ -92,9 +92,7 @@ class _PcGenreMoviesScreenState extends State<PcGenreMoviesScreen> {
                       children: [
                         Text(
                           widget.genre.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall
+                          style: Theme.of(context).textTheme.displaySmall
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         Text(
@@ -149,25 +147,25 @@ class _PcGenreMoviesScreenState extends State<PcGenreMoviesScreen> {
                           showLabels: true,
                         )
                       : _items.isEmpty
-                          ? const Center(
-                              child: Text(
-                                'No titles found in this genre.',
-                                style: TextStyle(color: AppTheme.textSecondary),
-                              ),
-                            )
-                          : GridView.builder(
-                              padding: const EdgeInsets.only(bottom: 36),
-                              gridDelegate:
-                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                      ? const Center(
+                          child: Text(
+                            'No titles found in this genre.',
+                            style: TextStyle(color: AppTheme.textSecondary),
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.only(bottom: 36),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 205,
                                 childAspectRatio: 0.54,
                                 crossAxisSpacing: 20,
                                 mainAxisSpacing: 24,
                               ),
-                              itemCount: _items.length,
-                              itemBuilder: (context, index) =>
-                                  PcMediaCard(item: _items[index]),
-                            ),
+                          itemCount: _items.length,
+                          itemBuilder: (context, index) =>
+                              PcMediaCard(item: _items[index]),
+                        ),
                 ),
               ],
             ),

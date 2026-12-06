@@ -67,8 +67,9 @@ class _PcSearchScreenState extends State<PcSearchScreen> {
       }
       if (!mounted || category != _selectedCategory) return;
       setState(() {
-        _trendingItems =
-            results.where((item) => item.posterPath != null).toList();
+        _trendingItems = results
+            .where((item) => item.posterPath != null)
+            .toList();
         _isLoadingTrending = false;
       });
     } catch (e) {
@@ -124,7 +125,9 @@ class _PcSearchScreenState extends State<PcSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final displayItems = _query.trim().isNotEmpty ? _searchResults : _trendingItems;
+    final displayItems = _query.trim().isNotEmpty
+        ? _searchResults
+        : _trendingItems;
     final busy = _query.trim().isNotEmpty ? _isLoading : _isLoadingTrending;
 
     return Padding(
@@ -138,10 +141,9 @@ class _PcSearchScreenState extends State<PcSearchScreen> {
             children: [
               Text(
                 'Search',
-                style: Theme.of(context)
-                    .textTheme
-                    .displaySmall
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(
+                  context,
+                ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(width: 28),
               Expanded(
@@ -175,10 +177,12 @@ class _PcSearchScreenState extends State<PcSearchScreen> {
                               fontSize: 14.5,
                             ),
                             decoration: InputDecoration(
-                              hintText: 'Search movies, TV shows, documentaries...',
+                              hintText:
+                                  'Search movies, TV shows, documentaries...',
                               hintStyle: TextStyle(
-                                color: AppTheme.textSecondary
-                                    .withValues(alpha: 0.6),
+                                color: AppTheme.textSecondary.withValues(
+                                  alpha: 0.6,
+                                ),
                                 fontSize: 14,
                               ),
                               border: InputBorder.none,
@@ -244,8 +248,9 @@ class _PcSearchScreenState extends State<PcSearchScreen> {
                                   ? Colors.white
                                   : AppTheme.textSecondary,
                               fontSize: 13,
-                              fontWeight:
-                                  selected ? FontWeight.w600 : FontWeight.w500,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
                             ),
                           ),
                         ),
@@ -281,46 +286,45 @@ class _PcSearchScreenState extends State<PcSearchScreen> {
                     showLabels: true,
                   )
                 : displayItems.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.search_off_rounded,
-                              size: 64,
-                              color:
-                                  AppTheme.textSecondary.withValues(alpha: 0.4),
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'No results found',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Try another title or browse popular categories.',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.search_off_rounded,
+                          size: 64,
+                          color: AppTheme.textSecondary.withValues(alpha: 0.4),
                         ),
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.only(bottom: 36),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                        const SizedBox(height: 14),
+                        Text(
+                          'No results found',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Try another title or browse popular categories.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.only(bottom: 36),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 205,
                           childAspectRatio: 0.54,
                           crossAxisSpacing: 20,
                           mainAxisSpacing: 24,
                         ),
-                        itemCount: displayItems.length,
-                        itemBuilder: (context, index) {
-                          return PcMediaCard(
-                            item: displayItems[index],
-                            showTypeBadge: _query.trim().isNotEmpty,
-                          );
-                        },
-                      ),
+                    itemCount: displayItems.length,
+                    itemBuilder: (context, index) {
+                      return PcMediaCard(
+                        item: displayItems[index],
+                        showTypeBadge: _query.trim().isNotEmpty,
+                      );
+                    },
+                  ),
           ),
         ],
       ),

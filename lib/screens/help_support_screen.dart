@@ -44,8 +44,9 @@ class HelpSupportScreen extends StatelessWidget {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF26A69A)
-                                  .withValues(alpha: 0.2),
+                              color: const Color(
+                                0xFF26A69A,
+                              ).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
@@ -84,9 +85,9 @@ class HelpSupportScreen extends StatelessWidget {
                       Text(
                         'Watchly works both as a private local guest app and with optional Supabase cloud sync. Sign in to automatically merge and sync your watch history seamlessly between mobile and PC.',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.88),
-                              height: 1.5,
-                            ),
+                          color: Colors.white.withValues(alpha: 0.88),
+                          height: 1.5,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       const Wrap(
@@ -126,7 +127,8 @@ class HelpSupportScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 const _FaqCard(
-                  question: 'What happens to my local watch history when I log in?',
+                  question:
+                      'What happens to my local watch history when I log in?',
                   answer:
                       'When you sign in to an existing account (or create a new one), Watchly automatically merges your device\'s local watch history with your Supabase cloud history—pushing anything watched on this device up to the cloud and pulling titles watched on your other devices.',
                 ),

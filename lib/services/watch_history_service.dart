@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/watch_history_item.dart';
 import '../models/media_item.dart';
 import 'app_settings_service.dart';
@@ -11,10 +12,7 @@ class WatchHistoryMergeResult {
   final List<WatchHistoryItem> merged;
   final List<WatchHistoryItem> toUpload;
 
-  const WatchHistoryMergeResult({
-    required this.merged,
-    required this.toUpload,
-  });
+  const WatchHistoryMergeResult({required this.merged, required this.toUpload});
 }
 
 class WatchHistoryService {
@@ -72,13 +70,11 @@ class WatchHistoryService {
 
     final trimmed = merged.take(maxItems).toList();
     final trimmedKeys = {for (final item in trimmed) item.uniqueKey};
-    final filteredUploads =
-        toUpload.where((item) => trimmedKeys.contains(item.uniqueKey)).toList();
+    final filteredUploads = toUpload
+        .where((item) => trimmedKeys.contains(item.uniqueKey))
+        .toList();
 
-    return WatchHistoryMergeResult(
-      merged: trimmed,
-      toUpload: filteredUploads,
-    );
+    return WatchHistoryMergeResult(merged: trimmed, toUpload: filteredUploads);
   }
 
   /// Get all watch history items, sorted by most recently watched first.
@@ -98,18 +94,37 @@ class WatchHistoryService {
     }
   }
 
-  /// Add or update a watch history entry locally, and automatically push it to
-  /// Supabase when the user is signed in.
+  /// Add or update a watch history entry locally, and push it to Supabase
+  /// when the user is signed in and [syncToCloud] is true.
+  ///
+  /// Without [positionSeconds], a saved position for the same episode (or
+  /// movie) is kept, so opening the player doesn't wipe where you stopped;
+  /// moving to another episode starts it at 0.
   Future<void> addToHistory(
     MediaItem item, {
     int season = 1,
     int episode = 1,
+    int? positionSeconds,
+    int? durationSeconds,
+    bool syncToCloud = true,
   }) async {
     final settings = await AppSettingsService().loadSettings();
     if (!settings.saveWatchHistory) return;
 
     final prefs = await SharedPreferences.getInstance();
     final history = await getWatchHistory();
+
+    WatchHistoryItem? previous;
+    for (final h in history) {
+      if (h.tmdbId == item.id && h.isMovie == item.isMovie) {
+        previous = h;
+        break;
+      }
+    }
+    final sameVideo =
+        previous != null &&
+        (item.isMovie ||
+            (previous.season == season && previous.episode == episode));
 
     history.removeWhere(
       (h) => h.tmdbId == item.id && h.isMovie == item.isMovie,
@@ -119,6 +134,10 @@ class WatchHistoryService {
       item,
       season: season,
       episode: episode,
+      positionSeconds:
+          positionSeconds ?? (sameVideo ? previous.positionSeconds : 0),
+      durationSeconds:
+          durationSeconds ?? (sameVideo ? previous.durationSeconds : 0),
     );
     history.insert(0, newEntry);
 
@@ -126,8 +145,98 @@ class WatchHistoryService {
     await prefs.setString(_storageKey, WatchHistoryItem.encodeList(trimmed));
     _notifyChanged();
 
-    if (SupabaseService.isSignedIn) {
+    if (syncToCloud && SupabaseService.isSignedIn) {
       unawaited(_upsertSingleToCloud(newEntry));
+    }
+  }
+
+  /// The history entry for one title, after pulling its row from Supabase so
+  /// a position saved on another device since startup is picked up. Falls
+  /// back to the local entry when offline, signed out, or slow.
+  Future<WatchHistoryItem?> refreshEntryFromCloud(
+    int tmdbId, {
+    required bool isMovie,
+  }) async {
+    final local = await getHistoryEntry(tmdbId, isMovie: isMovie);
+    final client = SupabaseService.client;
+    final user = SupabaseService.currentUser;
+    if (client == null || user == null) return local;
+
+    try {
+      final row = await client
+          .from(_supabaseTable)
+          .select()
+          .eq('user_id', user.id)
+          .eq('tmdb_id', tmdbId)
+          .eq('is_movie', isMovie)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
+      if (row == null) return local;
+
+      final remote = WatchHistoryItem.fromSupabaseRow(
+        Map<String, dynamic>.from(row),
+      );
+      if (local != null && !remote.lastWatched.isAfter(local.lastWatched)) {
+        return local;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final history = await getWatchHistory()
+        ..removeWhere((h) => h.tmdbId == tmdbId && h.isMovie == isMovie)
+        ..insert(0, remote);
+      history.sort((a, b) => b.lastWatched.compareTo(a.lastWatched));
+      await prefs.setString(
+        _storageKey,
+        WatchHistoryItem.encodeList(history.take(_maxHistoryItems).toList()),
+      );
+      _notifyChanged();
+      return remote;
+    } catch (e) {
+      debugPrint('Could not refresh watch position from Supabase: $e');
+      return local;
+    }
+  }
+
+  /// False once Supabase rejects the position columns (the table predates
+  /// them), so sync keeps working without positions until they're added.
+  static bool _cloudHasPositionColumns = true;
+
+  static Map<String, dynamic> _cloudRow(WatchHistoryItem item, String userId) {
+    final row = item.toSupabaseRow(userId);
+    if (!_cloudHasPositionColumns) {
+      row
+        ..remove('position_seconds')
+        ..remove('duration_seconds');
+    }
+    return row;
+  }
+
+  /// Upserts rows, retrying once without position columns if the table
+  /// doesn't have them yet.
+  Future<void> _upsertRows(
+    SupabaseClient client,
+    List<WatchHistoryItem> items,
+    String userId,
+  ) async {
+    Future<void> send() => client
+        .from(_supabaseTable)
+        .upsert(
+          items.map((item) => _cloudRow(item, userId)).toList(),
+          onConflict: 'user_id,tmdb_id,is_movie',
+        );
+    try {
+      await send();
+    } on PostgrestException catch (e) {
+      final missingColumn =
+          e.message.contains('position_seconds') ||
+          e.message.contains('duration_seconds');
+      if (!_cloudHasPositionColumns || !missingColumn) rethrow;
+      debugPrint(
+        'watch_history has no position columns yet; syncing without them. '
+        'Run the ALTER TABLE in supabase_schema.sql to enable cross-device resume.',
+      );
+      _cloudHasPositionColumns = false;
+      await send();
     }
   }
 
@@ -189,12 +298,7 @@ class WatchHistoryService {
     final result = mergeHistories(local: local, remote: remote);
 
     if (result.toUpload.isNotEmpty) {
-      final payload =
-          result.toUpload.map((item) => item.toSupabaseRow(user.id)).toList();
-      await client.from(_supabaseTable).upsert(
-            payload,
-            onConflict: 'user_id,tmdb_id,is_movie',
-          );
+      await _upsertRows(client, result.toUpload, user.id);
     }
 
     final prefs = await SharedPreferences.getInstance();
@@ -212,10 +316,7 @@ class WatchHistoryService {
     if (client == null || user == null) return;
 
     try {
-      await client.from(_supabaseTable).upsert(
-            entry.toSupabaseRow(user.id),
-            onConflict: 'user_id,tmdb_id,is_movie',
-          );
+      await _upsertRows(client, [entry], user.id);
       SupabaseService.markSynced();
     } catch (e) {
       debugPrint('Failed to sync watch history item to Supabase: $e');

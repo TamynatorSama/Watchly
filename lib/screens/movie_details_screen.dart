@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/media_item.dart';
+import '../models/watch_history_item.dart';
 import '../models/cast_member.dart';
 import '../core/constants.dart';
 import '../core/theme.dart';
@@ -33,6 +34,12 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
   int _lastSeason = 1;
   int _lastEpisode = 1;
 
+  /// True once this title is in watch history: the button then continues it.
+  bool _hasHistory = false;
+
+  /// Where the last-watched episode (or the movie) stopped, if worth resuming.
+  int? _resumeSeconds;
+
   // Reviews
   List<Map<String, dynamic>> _reviews = [];
   bool _showReviews = false; // false = Storyline, true = Reviews
@@ -59,19 +66,46 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
     });
   }
 
+  /// Shows this device's saved progress, then updates it in the background
+  /// with the newest from the cloud, so Continue matches what you watched
+  /// elsewhere. Completes without waiting for the network.
   Future<void> _loadWatchProgress() async {
-    if (!widget.item.isMovie) {
-      final entry = await _watchHistoryService.getHistoryEntry(
+    _applyProgress(
+      await _watchHistoryService.getHistoryEntry(
         widget.item.id,
-        isMovie: false,
+        isMovie: widget.item.isMovie,
+      ),
+    );
+    _watchHistoryService
+        .refreshEntryFromCloud(widget.item.id, isMovie: widget.item.isMovie)
+        .then(_applyProgress);
+  }
+
+  void _applyProgress(WatchHistoryItem? entry) {
+    if (entry == null || !mounted) return;
+    setState(() {
+      _hasHistory = true;
+      _lastSeason = entry.season;
+      _lastEpisode = entry.episode;
+      _resumeSeconds = entry.resumePositionFor(
+        season: entry.season,
+        episode: entry.episode,
       );
-      if (entry != null && mounted) {
-        setState(() {
-          _lastSeason = entry.season;
-          _lastEpisode = entry.episode;
-        });
-      }
-    }
+    });
+  }
+
+  String get _watchButtonLabel {
+    final episode = widget.item.isMovie ? '' : ' S$_lastSeason E$_lastEpisode';
+    final resume = _resumeSeconds;
+    if (resume != null) return 'Continue$episode · ${_formatTime(resume)}';
+    return widget.item.isMovie ? 'Watch Now' : 'Watch$episode';
+  }
+
+  static String _formatTime(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600) ~/ 60;
+    final s = (seconds % 60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
   }
 
   Future<void> _checkMyList() async {
@@ -102,8 +136,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
       final seasons = tvDetails['seasons'] as List<Map<String, dynamic>>;
       if (mounted && seasons.isNotEmpty) {
         // The dropdown crashes if its value isn't one of the seasons.
-        final hasLastSeason =
-            seasons.any((s) => s['season_number'] == _lastSeason);
+        final hasLastSeason = seasons.any(
+          (s) => s['season_number'] == _lastSeason,
+        );
         setState(() {
           _seasons = seasons;
           _selectedSeason = hasLastSeason
@@ -344,9 +379,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                     child: IconButton(
                       onPressed: _toggleMyList,
                       icon: Icon(
-                        _isInMyList
-                            ? Icons.bookmark
-                            : Icons.bookmark_border,
+                        _isInMyList ? Icons.bookmark : Icons.bookmark_border,
                         color: _isInMyList
                             ? AppTheme.primaryAccent
                             : AppTheme.textPrimary,
@@ -362,9 +395,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                   // Watch Now button
                   Expanded(
                     child: PrimaryButton(
-                      label: widget.item.isMovie
-                          ? 'Watch Now'
-                          : 'Watch S$_lastSeason E$_lastEpisode',
+                      label: _watchButtonLabel,
                       icon: Icons.play_arrow,
                       onPressed: () {
                         Navigator.push(
@@ -376,6 +407,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                               season: _lastSeason,
                               episode: _lastEpisode,
                               mediaItem: widget.item,
+                              resumeLatestEpisode: _hasHistory,
                             ),
                           ),
                         ).then((_) => _loadWatchProgress());
@@ -571,10 +603,7 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Episodes',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+            Text('Episodes', style: Theme.of(context).textTheme.headlineSmall),
             // Season dropdown
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -590,9 +619,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                 dropdownColor: AppTheme.backgroundSecondary,
                 underline: const SizedBox(),
                 isDense: true,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppTheme.textPrimary,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppTheme.textPrimary),
                 icon: const Icon(
                   Icons.keyboard_arrow_down,
                   color: AppTheme.primaryAccent,
@@ -738,9 +767,8 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                         const SizedBox(width: 8),
                         Text(
                           '${runtime}m',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppTheme.textSecondary),
                         ),
                       ],
                       if (isCurrentEpisode) ...[
@@ -756,11 +784,12 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                           ),
                           child: Text(
                             'Last Watched',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.textPrimary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: AppTheme.textPrimary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
                         ),
                       ],
@@ -814,9 +843,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
         child: Center(
           child: Text(
             'No reviews yet',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppTheme.textSecondary,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppTheme.textSecondary),
           ),
         ),
       );
@@ -869,8 +898,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
               CircleAvatar(
                 radius: 18,
                 backgroundColor: AppTheme.primaryAccent.withValues(alpha: 0.2),
-                backgroundImage:
-                    avatarUrl != null ? NetworkImage(avatarUrl) : null,
+                backgroundImage: avatarUrl != null
+                    ? NetworkImage(avatarUrl)
+                    : null,
                 child: avatarUrl == null
                     ? Text(
                         author.isNotEmpty ? author[0].toUpperCase() : '?',
@@ -927,11 +957,10 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       const SizedBox(width: 4),
                       Text(
                         '${(rating as num).toStringAsFixed(0)}/10',
-                        style:
-                            Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.textPrimary,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),

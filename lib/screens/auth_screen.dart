@@ -93,9 +93,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final isConfigured = SupabaseService.isInitialized;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isSignUp ? 'Create Account' : 'Sign In'),
-      ),
+      appBar: AppBar(title: Text(_isSignUp ? 'Create Account' : 'Sign In')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Center(
@@ -139,9 +137,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       const SizedBox(height: 12),
                       Text(
                         'Sync Watchly Across Devices',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
+                        style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                         textAlign: TextAlign.center,
                       ),
@@ -149,9 +145,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       Text(
                         'Your local watch history on this device will automatically merge with your account so you can switch seamlessly between mobile and PC.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppTheme.textSecondary,
-                              height: 1.45,
-                            ),
+                          color: AppTheme.textSecondary,
+                          height: 1.45,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -179,9 +175,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           onTap: _submitting
                               ? null
                               : () => setState(() {
-                                    _isSignUp = false;
-                                    _statusMessage = null;
-                                  }),
+                                  _isSignUp = false;
+                                  _statusMessage = null;
+                                }),
                         ),
                       ),
                       Expanded(
@@ -191,9 +187,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           onTap: _submitting
                               ? null
                               : () => setState(() {
-                                    _isSignUp = true;
-                                    _statusMessage = null;
-                                  }),
+                                  _isSignUp = true;
+                                  _statusMessage = null;
+                                }),
                         ),
                       ),
                     ],
@@ -240,16 +236,18 @@ class _AuthScreenState extends State<AuthScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: (_isError
-                              ? const Color(0xFFEF5350)
-                              : const Color(0xFF26A69A))
-                          .withValues(alpha: 0.14),
+                      color:
+                          (_isError
+                                  ? const Color(0xFFEF5350)
+                                  : const Color(0xFF26A69A))
+                              .withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: (_isError
-                                ? const Color(0xFFEF5350)
-                                : const Color(0xFF26A69A))
-                            .withValues(alpha: 0.4),
+                        color:
+                            (_isError
+                                    ? const Color(0xFFEF5350)
+                                    : const Color(0xFF26A69A))
+                                .withValues(alpha: 0.4),
                       ),
                     ),
                     child: Row(
@@ -300,109 +298,109 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                        if (_isSignUp) ...[
+                          if (_isSignUp) ...[
+                            TextFormField(
+                              controller: _nameController,
+                              textInputAction: TextInputAction.next,
+                              style: const TextStyle(color: Colors.white),
+                              decoration: _inputDecoration(
+                                label: 'Display Name (optional)',
+                                icon: Icons.person_outline_rounded,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
                           TextFormField(
-                            controller: _nameController,
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
                             textInputAction: TextInputAction.next,
                             style: const TextStyle(color: Colors.white),
                             decoration: _inputDecoration(
-                              label: 'Display Name (optional)',
-                              icon: Icons.person_outline_rounded,
+                              label: 'Email',
+                              icon: Icons.email_outlined,
                             ),
+                            validator: (value) {
+                              final text = value?.trim() ?? '';
+                              final emailRegex = RegExp(
+                                r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                              );
+                              if (text.isEmpty || !emailRegex.hasMatch(text)) {
+                                return 'Enter a valid email address';
+                              }
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 14),
-                        ],
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
-                          textInputAction: TextInputAction.next,
-                          style: const TextStyle(color: Colors.white),
-                          decoration: _inputDecoration(
-                            label: 'Email',
-                            icon: Icons.email_outlined,
-                          ),
-                          validator: (value) {
-                            final text = value?.trim() ?? '';
-                            final emailRegex = RegExp(
-                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                            );
-                            if (text.isEmpty || !emailRegex.hasMatch(text)) {
-                              return 'Enter a valid email address';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          autofillHints: _isSignUp
-                              ? const [AutofillHints.newPassword]
-                              : const [AutofillHints.password],
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _submit(),
-                          style: const TextStyle(color: Colors.white),
-                          decoration: _inputDecoration(
-                            label: 'Password',
-                            icon: Icons.lock_outline_rounded,
-                            suffix: IconButton(
-                              tooltip: _obscurePassword
-                                  ? 'Show password'
-                                  : 'Hide password',
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                color: AppTheme.textSecondary,
-                                size: 20,
-                              ),
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
-                            ),
-                          ),
-                          validator: (value) {
-                            if ((value ?? '').length < 6) {
-                              return 'Password must be at least 6 characters';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 22),
-                        ElevatedButton(
-                          onPressed: _submitting ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: _submitting
-                              ? Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      _isSignUp
-                                          ? 'Creating Account...'
-                                          : 'Signing In...',
-                                    ),
-                                  ],
-                                )
-                              : Text(
-                                  _isSignUp ? 'Create Account' : 'Sign In',
+                          TextFormField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            autofillHints: _isSignUp
+                                ? const [AutofillHints.newPassword]
+                                : const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                            style: const TextStyle(color: Colors.white),
+                            decoration: _inputDecoration(
+                              label: 'Password',
+                              icon: Icons.lock_outline_rounded,
+                              suffix: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: AppTheme.textSecondary,
+                                  size: 20,
                                 ),
-                        ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                            ),
+                            validator: (value) {
+                              if ((value ?? '').length < 6) {
+                                return 'Password must be at least 6 characters';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 22),
+                          ElevatedButton(
+                            onPressed: _submitting ? null : _submit,
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: _submitting
+                                ? Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        _isSignUp
+                                            ? 'Creating Account...'
+                                            : 'Signing In...',
+                                      ),
+                                    ],
+                                  )
+                                : Text(
+                                    _isSignUp ? 'Create Account' : 'Sign In',
+                                  ),
+                          ),
                         ],
                       ),
                     ),

@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../models/media_item.dart';
 import '../../services/ad_guard.dart';
 import '../../services/app_settings_service.dart';
+import '../../services/playback_progress.dart';
 import '../../services/stream_server.dart';
 import '../../services/watch_history_service.dart';
 import '../../widgets/shimmer_loading.dart';
@@ -25,12 +26,17 @@ class PcPlayerScreen extends StatefulWidget {
   final int episode;
   final MediaItem? mediaItem;
 
+  /// Continue Watching: play whichever episode was watched last, on any
+  /// device, instead of [season]/[episode] if the history says otherwise.
+  final bool resumeLatestEpisode;
+
   const PcPlayerScreen({
     required this.tmdbId,
     this.isMovie = true,
     this.season = 1,
     this.episode = 1,
     this.mediaItem,
+    this.resumeLatestEpisode = false,
     super.key,
   });
 
@@ -58,9 +64,24 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
   StreamSubscription<win_wv.LoadingState>? _winLoadingSub;
   StreamSubscription<String>? _winUrlSub;
   StreamSubscription<bool>? _winFullScreenSub;
+  StreamSubscription<dynamic>? _winMessageSub;
+
+  late final PlaybackProgressTracker _progress = PlaybackProgressTracker(
+    item: widget.mediaItem,
+    season: () => _season,
+    episode: () => _episode,
+  );
+
+  /// Where the next page load should start playing, in seconds.
+  int _startAt = 0;
 
   /// True while the video inside the WebView is in fullscreen.
   bool _isFullScreen = false;
+
+  /// In fullscreen, the cursor hides after the mouse sits still this long.
+  static const _cursorIdleDelay = Duration(seconds: 3);
+  Timer? _cursorIdleTimer;
+  bool _cursorHidden = false;
 
   // macOS webview_flutter controller
   WebViewController? _macController;
@@ -68,12 +89,30 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _saveProgress();
     _initPlatformPlayer();
   }
 
   Future<void> _initPlatformPlayer() async {
-    final preferred = await StreamServer.loadPreferred();
+    final preferredFuture = StreamServer.loadPreferred();
+    // Pick up the latest position (from any device) before recording this
+    // title as watched, so an older local entry can't overwrite it.
+    final entry = await WatchHistoryService().refreshEntryFromCloud(
+      widget.tmdbId,
+      isMovie: widget.isMovie,
+    );
+    if (widget.resumeLatestEpisode && entry != null && !widget.isMovie) {
+      // The top bar shows the episode, so rebuild with it.
+      if (mounted) {
+        setState(() {
+          _season = entry.season;
+          _episode = entry.episode;
+        });
+      }
+    }
+    _startAt =
+        entry?.resumePositionFor(season: _season, episode: _episode) ?? 0;
+    _saveProgress();
+    final preferred = await preferredFuture;
     if (!mounted) return;
     setState(() => _server = preferred);
 
@@ -104,6 +143,7 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
         if (!mounted) return;
         if (state == win_wv.LoadingState.navigationCompleted) {
           controller.executeScript(AdGuard.script).catchError((_) {});
+          controller.executeScript(_progressScript()).catchError((_) {});
           setState(() => _isLoading = false);
         } else if (state == win_wv.LoadingState.loading) {
           setState(() => _isLoading = true);
@@ -111,6 +151,10 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
       });
 
       _winUrlSub = controller.url.listen(_handleUrlChanged);
+      _winMessageSub = controller.webMessage.listen(
+        _progress.handleMessage,
+        onError: (Object _) {},
+      );
 
       // The player's fullscreen button only fills the WebView; follow it
       // with the app window so the video covers the whole screen.
@@ -137,6 +181,10 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
+      ..addJavaScriptChannel(
+        PlaybackProgress.channelName,
+        onMessageReceived: (m) => _progress.handleMessage(m.message),
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (_) => _injectMacAdGuard(),
@@ -164,7 +212,10 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
 
   void _injectMacAdGuard() {
     _macController?.runJavaScript(AdGuard.script).catchError((_) {});
+    _macController?.runJavaScript(_progressScript()).catchError((_) {});
   }
+
+  String _progressScript() => PlaybackProgress.injection(_startAt);
 
   String _currentUrl(StreamServer server) {
     return server.url(
@@ -173,10 +224,13 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
       season: _season,
       episode: _episode,
       autoPlayNext: AppSettingsService.current.autoPlayNext,
+      startAtSeconds: _startAt,
     );
   }
 
   Future<void> _loadUrl(StreamServer server) async {
+    // Reloading or switching server carries on from where playback got to.
+    if (_progress.positionSeconds > 0) _startAt = _progress.positionSeconds;
     setState(() {
       _server = server;
       _isLoading = true;
@@ -211,10 +265,27 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
   void _setFullScreen(bool fullScreen) {
     if (fullScreen == _isFullScreen) return;
     _isFullScreen = fullScreen;
+    _cursorHidden = false;
+    _restartCursorTimer();
     if (mounted) setState(() {});
     _windowChannel
         .invokeMethod<void>('setFullScreen', fullScreen)
         .catchError((Object e) => debugPrint('setFullScreen failed: $e'));
+  }
+
+  /// Shows the cursor again, then hides it once the mouse stays still.
+  /// Only runs in fullscreen; outside it the cursor always shows.
+  void _restartCursorTimer() {
+    _cursorIdleTimer?.cancel();
+    if (!_isFullScreen) return;
+    _cursorIdleTimer = Timer(_cursorIdleDelay, () {
+      if (mounted && _isFullScreen) setState(() => _cursorHidden = true);
+    });
+  }
+
+  void _onMouseMove(PointerEvent _) {
+    if (_cursorHidden) setState(() => _cursorHidden = false);
+    _restartCursorTimer();
   }
 
   /// Escape leaves fullscreen first; a second press leaves the player.
@@ -238,6 +309,7 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     if (widget.isMovie) return;
     final nextEp = _episode + delta;
     if (nextEp < 1) return;
+    _beginNewVideo();
     setState(() => _episode = nextEp);
     _saveProgress();
     if (_server != null) _loadUrl(_server!);
@@ -247,6 +319,13 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     final server = _server ?? StreamServer.values.first;
     final uri = Uri.parse(_currentUrl(server));
     await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  /// Starts the next episode from the top. History holds one row per show,
+  /// so the old episode's position is simply replaced.
+  void _beginNewVideo() {
+    _progress.resetForNewVideo();
+    _startAt = 0;
   }
 
   void _saveProgress() {
@@ -275,6 +354,7 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     if (season == null || episode == null) return;
     if (season == _season && episode == _episode) return;
 
+    _beginNewVideo();
     if (mounted) {
       setState(() {
         _season = season;
@@ -289,6 +369,9 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     _winLoadingSub?.cancel();
     _winUrlSub?.cancel();
     _winFullScreenSub?.cancel();
+    _winMessageSub?.cancel();
+    _cursorIdleTimer?.cancel();
+    _progress.dispose();
     if (_isFullScreen) {
       _windowChannel
           .invokeMethod<void>('setFullScreen', false)
@@ -513,6 +596,19 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
                   children: [
                     _buildPlayerStage(),
                     if (_isLoading) const PlayerShimmer(),
+                    // Clear layer over the video: hides the cursor when idle
+                    // in fullscreen. Translucent, so clicks reach the player.
+                    if (_isFullScreen)
+                      Positioned.fill(
+                        child: MouseRegion(
+                          opaque: false,
+                          hitTestBehavior: HitTestBehavior.translucent,
+                          cursor: _cursorHidden
+                              ? SystemMouseCursors.none
+                              : MouseCursor.defer,
+                          onHover: _onMouseMove,
+                        ),
+                      ),
                   ],
                 ),
               ),

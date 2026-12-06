@@ -150,10 +150,7 @@ class _PcProfileScreenState extends State<PcProfileScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppTheme.backgroundSecondary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text(
-          'Sign Out?',
-          style: TextStyle(color: Colors.white),
-        ),
+        title: const Text('Sign Out?', style: TextStyle(color: Colors.white)),
         content: const Text(
           'You will switch back to Guest Mode. Your local watch history on this device will remain available.',
           style: TextStyle(color: AppTheme.textSecondary),
@@ -201,10 +198,9 @@ class _PcProfileScreenState extends State<PcProfileScreen> {
         children: [
           Text(
             'Profile & Settings',
-            style: Theme.of(context)
-                .textTheme
-                .displaySmall
-                ?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(
+              context,
+            ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
@@ -244,8 +240,9 @@ class _PcProfileScreenState extends State<PcProfileScreen> {
                               const SizedBox(height: 16),
                               Text(
                                 profile.name,
-                                style:
-                                    Theme.of(context).textTheme.headlineMedium,
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.headlineMedium,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -298,12 +295,15 @@ class _PcProfileScreenState extends State<PcProfileScreen> {
                                       ).then((_) => _loadStats());
                                     }
                                   },
-                                  icon: const Icon(Icons.bookmark_rounded,
-                                      size: 18),
+                                  icon: const Icon(
+                                    Icons.bookmark_rounded,
+                                    size: 18,
+                                  ),
                                   label: const Text('Open My List'),
                                   style: ElevatedButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                        vertical: 14),
+                                      vertical: 14,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
@@ -339,11 +339,13 @@ class _PcProfileScreenState extends State<PcProfileScreen> {
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: Colors.white,
                                     side: BorderSide(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.18),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
                                     ),
                                     padding: const EdgeInsets.symmetric(
-                                        vertical: 13),
+                                      vertical: 13,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
@@ -517,10 +519,7 @@ class _StatBox extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              color: AppTheme.textSecondary,
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
           ),
         ],
       ),

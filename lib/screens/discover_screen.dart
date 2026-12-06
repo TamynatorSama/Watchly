@@ -95,10 +95,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentItem =
-        _items.isNotEmpty && _currentPage < _items.length
-            ? _items[_currentPage]
-            : null;
+    final currentItem = _items.isNotEmpty && _currentPage < _items.length
+        ? _items[_currentPage]
+        : null;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundMain,
@@ -124,9 +123,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.55),
-                  ),
+                  child: Container(color: Colors.black.withValues(alpha: 0.55)),
                 ),
               ),
             ),
@@ -144,9 +141,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     children: [
                       Text(
                         'Discover',
-                        style: Theme.of(context)
-                            .textTheme
-                            .displaySmall
+                        style: Theme.of(context).textTheme.displaySmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       // TV / Movie Toggle
@@ -182,7 +177,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           color: AppTheme.primaryAccent.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: AppTheme.primaryAccent.withValues(alpha: 0.4),
+                            color: AppTheme.primaryAccent.withValues(
+                              alpha: 0.4,
+                            ),
                           ),
                         ),
                         child: Text(
@@ -246,152 +243,152 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           ),
                         )
                       : _items.isEmpty
-                          ? const Center(
-                              child: Text(
-                                'No titles found',
-                                style: TextStyle(color: AppTheme.textSecondary),
+                      ? const Center(
+                          child: Text(
+                            'No titles found',
+                            style: TextStyle(color: AppTheme.textSecondary),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            // Card carousel
+                            Expanded(
+                              child: PageView.builder(
+                                controller: _pageController,
+                                itemCount: _items.length,
+                                onPageChanged: (index) {
+                                  setState(() => _currentPage = index);
+                                },
+                                itemBuilder: (context, index) {
+                                  return _buildCarouselCard(index);
+                                },
                               ),
-                            )
-                          : Column(
-                              children: [
-                                // Card carousel
-                                Expanded(
-                                  child: PageView.builder(
-                                    controller: _pageController,
-                                    itemCount: _items.length,
-                                    onPageChanged: (index) {
-                                      setState(() => _currentPage = index);
-                                    },
-                                    itemBuilder: (context, index) {
-                                      return _buildCarouselCard(index);
-                                    },
-                                  ),
-                                ),
+                            ),
 
-                                // Info below carousel
-                                if (currentItem != null)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      32,
-                                      8,
-                                      32,
-                                      16,
+                            // Info below carousel
+                            if (currentItem != null)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  32,
+                                  8,
+                                  32,
+                                  16,
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      currentItem.title,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    child: Column(
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
+                                        const Icon(
+                                          Icons.star_rounded,
+                                          color: AppTheme.textHighlight,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 4),
                                         Text(
-                                          currentItem.title,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
+                                          currentItem.voteAverage
+                                              .toStringAsFixed(1),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 14,
+                                          ),
                                         ),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            const Icon(
-                                              Icons.star_rounded,
-                                              color: AppTheme.textHighlight,
-                                              size: 18,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              currentItem.voteAverage
-                                                  .toStringAsFixed(1),
-                                              style: const TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 16),
-                                            Text(
-                                              currentItem.releaseDate.length >= 4
-                                                  ? currentItem.releaseDate.substring(0, 4)
-                                                  : '',
-                                              style: const TextStyle(
-                                                color: AppTheme.textSecondary,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 16),
-                                        // Watch Now button
-                                        SizedBox(
-                                          width: 180,
-                                          child: ElevatedButton.icon(
-                                            onPressed: () {
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (context) =>
-                                                      MovieDetailsScreen(
-                                                        item: currentItem,
-                                                      ),
-                                                ),
-                                              );
-                                            },
-                                            icon: const Icon(
-                                              Icons.play_arrow_rounded,
-                                              size: 20,
-                                            ),
-                                            label: const Text('View Details'),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  AppTheme.primaryAccent,
-                                              foregroundColor: Colors.white,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 12,
-                                                  ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(28),
-                                              ),
-                                            ),
+                                        const SizedBox(width: 16),
+                                        Text(
+                                          currentItem.releaseDate.length >= 4
+                                              ? currentItem.releaseDate
+                                                    .substring(0, 4)
+                                              : '',
+                                          style: const TextStyle(
+                                            color: AppTheme.textSecondary,
+                                            fontSize: 14,
                                           ),
                                         ),
                                       ],
                                     ),
-                                  ),
-
-                                // Page indicator dots
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: List.generate(
-                                      _items.length.clamp(0, 10),
-                                      (index) => AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 250),
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 3,
+                                    const SizedBox(height: 16),
+                                    // Watch Now button
+                                    SizedBox(
+                                      width: 180,
+                                      child: ElevatedButton.icon(
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  MovieDetailsScreen(
+                                                    item: currentItem,
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          size: 20,
                                         ),
-                                        width:
-                                            _currentPage == index ? 20 : 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: _currentPage == index
-                                              ? AppTheme.primaryAccent
-                                              : Colors.white.withValues(alpha: 0.25),
-                                          borderRadius:
-                                              BorderRadius.circular(3),
+                                        label: const Text('View Details'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              AppTheme.primaryAccent,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              28,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
+                                  ],
+                                ),
+                              ),
+
+                            // Page indicator dots
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(
+                                  _items.length.clamp(0, 10),
+                                  (index) => AnimatedContainer(
+                                    duration: const Duration(milliseconds: 250),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                    ),
+                                    width: _currentPage == index ? 20 : 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      color: _currentPage == index
+                                          ? AppTheme.primaryAccent
+                                          : Colors.white.withValues(
+                                              alpha: 0.25,
+                                            ),
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
+                          ],
+                        ),
                 ),
               ],
             ),
@@ -509,9 +506,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected
-              ? AppTheme.primaryAccent
-              : Colors.transparent,
+          color: isSelected ? AppTheme.primaryAccent : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -526,4 +521,3 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 }
-

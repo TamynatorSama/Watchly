@@ -91,17 +91,17 @@ class _PcHorizontalCarouselState extends State<PcHorizontalCarousel> {
               Text(
                 widget.title,
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 20,
-                    ),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                ),
               ),
               if (widget.subtitle != null) ...[
                 const SizedBox(width: 12),
                 Text(
                   widget.subtitle!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppTheme.textSecondary,
-                      ),
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
               ],
               const Spacer(),

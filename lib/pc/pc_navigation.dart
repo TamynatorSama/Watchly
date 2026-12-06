@@ -78,7 +78,8 @@ class _PcNavigationState extends State<PcNavigation>
     _toggleArrowController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 280),
-      value: 0.0, // 0.0 = pointing left (collapse), 1.0 = pointing right (expand)
+      value:
+          0.0, // 0.0 = pointing left (collapse), 1.0 = pointing right (expand)
     );
     _toggleArrowCurve = CurvedAnimation(
       parent: _toggleArrowController,
@@ -225,8 +226,9 @@ class _PcNavigationState extends State<PcNavigation>
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
                                               color: AppTheme.primaryAccent
@@ -528,8 +530,9 @@ class _SidebarToggleButtonState extends State<_SidebarToggleButton> {
                       child: Text(
                         'Collapse Sidebar',
                         style: TextStyle(
-                          color:
-                              _hovered ? Colors.white : AppTheme.textSecondary,
+                          color: _hovered
+                              ? Colors.white
+                              : AppTheme.textSecondary,
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                         ),
@@ -713,8 +716,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                           color: widget.selected
                               ? AppTheme.primaryAccent
                               : (_hovered
-                                  ? Colors.white
-                                  : AppTheme.textSecondary),
+                                    ? Colors.white
+                                    : AppTheme.textSecondary),
                           size: 21,
                         ),
                       ),
@@ -728,8 +731,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                               color: widget.selected
                                   ? Colors.white
                                   : (_hovered
-                                      ? Colors.white
-                                      : AppTheme.textSecondary),
+                                        ? Colors.white
+                                        : AppTheme.textSecondary),
                               fontWeight: widget.selected
                                   ? FontWeight.w600
                                   : FontWeight.w500,

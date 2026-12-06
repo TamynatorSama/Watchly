@@ -69,8 +69,9 @@ class _SearchScreenState extends State<SearchScreen> {
       // Ignore if the user switched tabs while this was loading.
       if (!mounted || category != _selectedCategory) return;
       setState(() {
-        _trendingItems =
-            results.where((item) => item.posterPath != null).toList();
+        _trendingItems = results
+            .where((item) => item.posterPath != null)
+            .toList();
         _isLoadingTrending = false;
       });
     } catch (e) {
@@ -140,9 +141,9 @@ class _SearchScreenState extends State<SearchScreen> {
               child: Text(
                 'Find Movies, Tv series,\nand more..',
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
+                  fontWeight: FontWeight.bold,
+                  height: 1.2,
+                ),
               ),
             ),
 
@@ -171,22 +172,22 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: TextField(
                         controller: _searchController,
                         onChanged: _onSearchChanged,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: AppTheme.textPrimary),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.textPrimary,
+                        ),
                         decoration: InputDecoration(
                           hintText: 'Sherlock Holmes',
-                          hintStyle: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
+                          hintStyle: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
-                                color: AppTheme.textSecondary.withValues(alpha: 0.5),
+                                color: AppTheme.textSecondary.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
                           border: InputBorder.none,
                           isDense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 12),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -237,7 +238,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         border: isSelected
                             ? null
                             : Border.all(
-                                color: AppTheme.textSecondary.withValues(alpha: 0.2),
+                                color: AppTheme.textSecondary.withValues(
+                                  alpha: 0.2,
+                                ),
                               ),
                       ),
                       child: Text(
@@ -247,8 +250,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               ? Colors.white
                               : AppTheme.textSecondary,
                           fontSize: 13,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -268,41 +272,43 @@ class _SearchScreenState extends State<SearchScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 16),
                     )
                   : displayItems.isEmpty && _query.isNotEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.search_off,
-                                color: AppTheme.textSecondary.withValues(alpha: 0.4),
-                                size: 56,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'No results found',
-                                style: TextStyle(
-                                  color: AppTheme.textSecondary,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.search_off,
+                            color: AppTheme.textSecondary.withValues(
+                              alpha: 0.4,
+                            ),
+                            size: 56,
                           ),
-                        )
-                      : GridView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
+                          const SizedBox(height: 12),
+                          Text(
+                            'No results found',
+                            style: TextStyle(
+                              color: AppTheme.textSecondary,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : GridView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
                             childAspectRatio: 0.75,
                             crossAxisSpacing: 16,
                             mainAxisSpacing: 16,
                           ),
-                          itemCount: displayItems.length,
-                          itemBuilder: (context, index) {
-                            final item = displayItems[index];
-                            return _buildGridCard(item);
-                          },
-                        ),
+                      itemCount: displayItems.length,
+                      itemBuilder: (context, index) {
+                        final item = displayItems[index];
+                        return _buildGridCard(item);
+                      },
+                    ),
             ),
           ],
         ),

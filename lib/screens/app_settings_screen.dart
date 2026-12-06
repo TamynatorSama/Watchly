@@ -252,7 +252,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                     auth.isSyncing
                                         ? 'Syncing watch history with Supabase...'
                                         : (auth.lastSyncError ??
-                                            'Watch history syncs automatically across mobile and PC'),
+                                              'Watch history syncs automatically across mobile and PC'),
                                     style: const TextStyle(
                                       color: AppTheme.textSecondary,
                                       fontSize: 12.5,
@@ -272,14 +272,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                             );
                                           },
                                     child: Text(
-                                      auth.isSyncing ? 'Syncing...' : 'Sync Now',
+                                      auth.isSyncing
+                                          ? 'Syncing...'
+                                          : 'Sync Now',
                                     ),
                                   ),
                                 ),
-                                const Divider(
-                                  height: 1,
-                                  color: Colors.white10,
-                                ),
+                                const Divider(height: 1, color: Colors.white10),
                                 ListTile(
                                   leading: const Icon(
                                     Icons.logout_rounded,
@@ -460,8 +459,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                             subtitle: ValueListenableBuilder<AuthSnapshot>(
                               valueListenable: SupabaseService.authNotifier,
                               builder: (context, auth, _) {
-                                final itemLabel =
-                                    _historyCount == 1 ? 'item' : 'items';
+                                final itemLabel = _historyCount == 1
+                                    ? 'item'
+                                    : 'items';
                                 return Text(
                                   auth.isSignedIn
                                       ? '$_historyCount $itemLabel synced across your devices'
@@ -556,9 +556,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                                 children: [
                                   Text(
                                     'Watchly • Version 1.0.0',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyLarge
+                                    style: Theme.of(context).textTheme.bodyLarge
                                         ?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                   const SizedBox(height: 2),
@@ -614,10 +612,7 @@ class _SectionCard extends StatelessWidget {
               children: [
                 Icon(icon, color: AppTheme.primaryAccent, size: 20),
                 const SizedBox(width: 10),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+                Text(title, style: Theme.of(context).textTheme.titleLarge),
               ],
             ),
           ),

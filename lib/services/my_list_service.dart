@@ -81,8 +81,10 @@ class MyListService {
     try {
       final raw = await _getRawList(prefs);
       return raw
-          .map((item) =>
-              MediaItem.fromJson(item, isMovie: item['is_movie'] ?? true))
+          .map(
+            (item) =>
+                MediaItem.fromJson(item, isMovie: item['is_movie'] ?? true),
+          )
           .toList();
     } catch (e) {
       debugPrint('Ignoring unreadable My List data: $e');
@@ -204,7 +206,9 @@ class MyListService {
     );
 
     if (result.toUpload.isNotEmpty) {
-      await client.from(_supabaseTable).upsert(
+      await client
+          .from(_supabaseTable)
+          .upsert(
             result.toUpload.map((e) => _toRow(e, user.id)).toList(),
             onConflict: _onConflict,
           );
@@ -232,7 +236,9 @@ class MyListService {
     if (client == null || user == null) return;
 
     try {
-      await client.from(_supabaseTable).upsert(
+      await client
+          .from(_supabaseTable)
+          .upsert(
             entries.map((e) => _toRow(e, user.id)).toList(),
             onConflict: _onConflict,
           );
@@ -301,7 +307,9 @@ class MyListService {
     );
   }
 
-  Future<List<Map<String, dynamic>>> _getRawList(SharedPreferences prefs) async {
+  Future<List<Map<String, dynamic>>> _getRawList(
+    SharedPreferences prefs,
+  ) async {
     final String? jsonStr = prefs.getString(_storageKey);
     if (jsonStr == null || jsonStr.isEmpty) return [];
     return List<Map<String, dynamic>>.from(json.decode(jsonStr));

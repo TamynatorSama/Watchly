@@ -11,6 +11,12 @@ class WatchHistoryItem {
   final bool isMovie;
   final int season; // For TV shows
   final int episode; // For TV shows
+
+  /// Where playback stopped in [season]/[episode] (or the movie), in seconds.
+  final int positionSeconds;
+
+  /// Runtime of that video in seconds, or 0 if the player never reported it.
+  final int durationSeconds;
   final DateTime lastWatched;
 
   WatchHistoryItem({
@@ -23,6 +29,8 @@ class WatchHistoryItem {
     required this.isMovie,
     this.season = 1,
     this.episode = 1,
+    this.positionSeconds = 0,
+    this.durationSeconds = 0,
     DateTime? lastWatched,
   }) : lastWatched = lastWatched ?? DateTime.now();
 
@@ -31,6 +39,8 @@ class WatchHistoryItem {
     MediaItem item, {
     int season = 1,
     int episode = 1,
+    int positionSeconds = 0,
+    int durationSeconds = 0,
   }) {
     return WatchHistoryItem(
       tmdbId: item.id,
@@ -42,7 +52,22 @@ class WatchHistoryItem {
       isMovie: item.isMovie,
       season: season,
       episode: episode,
+      positionSeconds: positionSeconds,
+      durationSeconds: durationSeconds,
     );
+  }
+
+  /// Seconds to resume [season]/[episode] from, or null to start at the top:
+  /// a different episode, barely started, or practically finished.
+  int? resumePositionFor({int season = 1, int episode = 1}) {
+    if (!isMovie && (season != this.season || episode != this.episode)) {
+      return null;
+    }
+    if (positionSeconds < 10) return null;
+    if (durationSeconds > 0 && positionSeconds >= durationSeconds * 0.95) {
+      return null;
+    }
+    return positionSeconds;
   }
 
   /// Convert back to a MediaItem for UI display
@@ -71,6 +96,8 @@ class WatchHistoryItem {
       'isMovie': isMovie,
       'season': season,
       'episode': episode,
+      'positionSeconds': positionSeconds,
+      'durationSeconds': durationSeconds,
       'lastWatched': lastWatched.toIso8601String(),
     };
   }
@@ -87,6 +114,8 @@ class WatchHistoryItem {
       isMovie: json['isMovie'] as bool,
       season: json['season'] as int? ?? 1,
       episode: json['episode'] as int? ?? 1,
+      positionSeconds: (json['positionSeconds'] as num?)?.toInt() ?? 0,
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       lastWatched: DateTime.parse(json['lastWatched'] as String),
     );
   }
@@ -107,6 +136,8 @@ class WatchHistoryItem {
       'release_date': releaseDate,
       'season': season,
       'episode': episode,
+      'position_seconds': positionSeconds,
+      'duration_seconds': durationSeconds,
       'last_watched': lastWatched.toUtc().toIso8601String(),
     };
   }
@@ -123,6 +154,8 @@ class WatchHistoryItem {
       isMovie: (row['is_movie'] as bool?) ?? true,
       season: (row['season'] as num?)?.toInt() ?? 1,
       episode: (row['episode'] as num?)?.toInt() ?? 1,
+      positionSeconds: (row['position_seconds'] as num?)?.toInt() ?? 0,
+      durationSeconds: (row['duration_seconds'] as num?)?.toInt() ?? 0,
       lastWatched: DateTime.parse(row['last_watched'] as String).toLocal(),
     );
   }

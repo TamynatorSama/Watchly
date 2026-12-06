@@ -93,10 +93,9 @@ class _PcMyListScreenState extends State<PcMyListScreen> {
                 children: [
                   Text(
                     'My List',
-                    style: Theme.of(context)
-                        .textTheme
-                        .displaySmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -142,61 +141,57 @@ class _PcMyListScreenState extends State<PcMyListScreen> {
                     showLabels: true,
                   )
                 : filtered.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.bookmark_outline_rounded,
-                              size: 68,
-                              color:
-                                  AppTheme.textSecondary.withValues(alpha: 0.4),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              _items.isEmpty
-                                  ? 'Your list is empty'
-                                  : 'No matching titles in this filter',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Save movies and TV shows to watch them anytime.',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.bookmark_outline_rounded,
+                          size: 68,
+                          color: AppTheme.textSecondary.withValues(alpha: 0.4),
                         ),
-                      )
-                    : GridView.builder(
-                        padding: const EdgeInsets.only(bottom: 36),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                        const SizedBox(height: 16),
+                        Text(
+                          _items.isEmpty
+                              ? 'Your list is empty'
+                              : 'No matching titles in this filter',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Save movies and TV shows to watch them anytime.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.only(bottom: 36),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 205,
                           childAspectRatio: 0.54,
                           crossAxisSpacing: 20,
                           mainAxisSpacing: 24,
                         ),
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final item = filtered[index];
-                          return PcMediaCard(
-                            item: item,
-                            showTypeBadge: true,
-                            onReturn: _loadList,
-                            onRemove: () => _removeItem(item),
-                          );
-                        },
-                      ),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final item = filtered[index];
+                      return PcMediaCard(
+                        item: item,
+                        showTypeBadge: true,
+                        onReturn: _loadList,
+                        onRemove: () => _removeItem(item),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
     );
 
     if (widget.embeddedInSidebar) return content;
-    return Scaffold(
-      backgroundColor: AppTheme.backgroundMain,
-      body: content,
-    );
+    return Scaffold(backgroundColor: AppTheme.backgroundMain, body: content);
   }
 
   Widget _buildFilterPill(String label, int index) {

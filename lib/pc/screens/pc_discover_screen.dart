@@ -136,199 +136,206 @@ class _PcDiscoverScreenState extends State<PcDiscoverScreen> {
               ),
             ),
 
-        // Main foreground layout
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(36, 28, 36, 14),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Discover',
-                        style: Theme.of(context)
-                            .textTheme
-                            .displaySmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Browse $_selectedGenreName ${_showMovies ? 'Movies' : 'TV Shows'}',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-
-                  // Shuffle button
-                  OutlinedButton.icon(
-                    onPressed: _loadRandomGenre,
-                    icon: const Icon(Icons.shuffle_rounded, size: 18),
-                    label: const Text('Surprise Me'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.16),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-
-                  // Movies / TV segmented toggle
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: AppTheme.backgroundSecondary,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    child: Row(
+          // Main foreground layout
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header bar
+              Padding(
+                padding: const EdgeInsets.fromLTRB(36, 28, 36, 14),
+                child: Row(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSegment('Movies', _showMovies, () => _toggleType(true)),
-                        _buildSegment('TV Shows', !_showMovies, () => _toggleType(false)),
+                        Text(
+                          'Discover',
+                          style: Theme.of(context).textTheme.displaySmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Browse $_selectedGenreName ${_showMovies ? 'Movies' : 'TV Shows'}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
+                    const Spacer(),
 
-            // Genre selector chips
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _currentGenres.map((g) {
-                  final id = g['id'] as int;
-                  final name = g['name'] as String;
-                  final selected = id == _selectedGenreId;
-                  return MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => _loadGenre(id, name),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
+                    // Shuffle button
+                    OutlinedButton.icon(
+                      onPressed: _loadRandomGenre,
+                      icon: const Icon(Icons.shuffle_rounded, size: 18),
+                      label: const Text('Surprise Me'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.16),
+                        ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
+                          horizontal: 18,
+                          vertical: 14,
                         ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppTheme.primaryAccent
-                              : Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: selected
-                                ? AppTheme.primaryAccent
-                                : Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: Text(
-                          name,
-                          style: TextStyle(
-                            color: selected
-                                ? Colors.white
-                                : AppTheme.textSecondary,
-                            fontSize: 13,
-                            fontWeight:
-                                selected ? FontWeight.w600 : FontWeight.w500,
-                          ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
+                    const SizedBox(width: 14),
 
-            const SizedBox(height: 20),
-
-            // Main split stage: Spotlight (left) + Grid (right)
-            Expanded(
-              child: _isLoading
-                  ? const PosterGridShimmer(
-                      maxCrossAxisExtent: 205,
-                      childAspectRatio: 0.62,
-                      crossAxisSpacing: 20,
-                      mainAxisSpacing: 24,
-                      padding: EdgeInsets.fromLTRB(36, 0, 36, 24),
-                      showLabels: true,
-                    )
-                  : _items.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No titles found for this genre.',
-                            style: TextStyle(color: AppTheme.textSecondary),
+                    // Movies / TV segmented toggle
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.backgroundSecondary,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          _buildSegment(
+                            'Movies',
+                            _showMovies,
+                            () => _toggleType(true),
                           ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.fromLTRB(36, 0, 36, 24),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Left Spotlight Panel
-                              if (spotlight != null)
-                                SizedBox(
-                                  width: 340,
-                                  child: _buildSpotlightCard(context, spotlight),
-                                ),
-                              const SizedBox(width: 28),
+                          _buildSegment(
+                            'TV Shows',
+                            !_showMovies,
+                            () => _toggleType(false),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
-                              // Right Multi-Column Grid
-                              Expanded(
-                                child: GridView.builder(
-                                  gridDelegate:
-                                      const SliverGridDelegateWithMaxCrossAxisExtent(
-                                    maxCrossAxisExtent: 195,
-                                    childAspectRatio: 0.54,
-                                    crossAxisSpacing: 18,
-                                    mainAxisSpacing: 20,
-                                  ),
-                                  itemCount: _items.length,
-                                  itemBuilder: (context, index) {
-                                    final item = _items[index];
-                                    return PcMediaCard(
-                                      item: item,
-                                      onTap: () {
-                                        if (_spotlightIndex == index) {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (_) =>
-                                                  PcMovieDetailsScreen(
-                                                item: item,
-                                              ),
-                                            ),
-                                          );
-                                        } else {
-                                          setState(() => _spotlightIndex = index);
-                                        }
-                                      },
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
+              // Genre selector chips
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 36),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _currentGenres.map((g) {
+                    final id = g['id'] as int;
+                    final name = g['name'] as String;
+                    final selected = id == _selectedGenreId;
+                    return MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () => _loadGenre(id, name),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppTheme.primaryAccent
+                                : Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: selected
+                                  ? AppTheme.primaryAccent
+                                  : Colors.white.withValues(alpha: 0.1),
+                            ),
+                          ),
+                          child: Text(
+                            name,
+                            style: TextStyle(
+                              color: selected
+                                  ? Colors.white
+                                  : AppTheme.textSecondary,
+                              fontSize: 13,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
                           ),
                         ),
-            ),
-          ],
-        ),
-      ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Main split stage: Spotlight (left) + Grid (right)
+              Expanded(
+                child: _isLoading
+                    ? const PosterGridShimmer(
+                        maxCrossAxisExtent: 205,
+                        childAspectRatio: 0.62,
+                        crossAxisSpacing: 20,
+                        mainAxisSpacing: 24,
+                        padding: EdgeInsets.fromLTRB(36, 0, 36, 24),
+                        showLabels: true,
+                      )
+                    : _items.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No titles found for this genre.',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(36, 0, 36, 24),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Left Spotlight Panel
+                            if (spotlight != null)
+                              SizedBox(
+                                width: 340,
+                                child: _buildSpotlightCard(context, spotlight),
+                              ),
+                            const SizedBox(width: 28),
+
+                            // Right Multi-Column Grid
+                            Expanded(
+                              child: GridView.builder(
+                                gridDelegate:
+                                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 195,
+                                      childAspectRatio: 0.54,
+                                      crossAxisSpacing: 18,
+                                      mainAxisSpacing: 20,
+                                    ),
+                                itemCount: _items.length,
+                                itemBuilder: (context, index) {
+                                  final item = _items[index];
+                                  return PcMediaCard(
+                                    item: item,
+                                    onTap: () {
+                                      if (_spotlightIndex == index) {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                PcMovieDetailsScreen(
+                                                  item: item,
+                                                ),
+                                          ),
+                                        );
+                                      } else {
+                                        setState(() => _spotlightIndex = index);
+                                      }
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -367,9 +374,9 @@ class _PcDiscoverScreenState extends State<PcDiscoverScreen> {
             // Title
             Text(
               item.title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -418,10 +425,10 @@ class _PcDiscoverScreenState extends State<PcDiscoverScreen> {
               Text(
                 item.overview,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.white70,
-                      height: 1.5,
-                      fontSize: 13,
-                    ),
+                  color: Colors.white70,
+                  height: 1.5,
+                  fontSize: 13,
+                ),
                 maxLines: 5,
                 overflow: TextOverflow.ellipsis,
               ),

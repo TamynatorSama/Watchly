@@ -188,7 +188,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     hintStyle: const TextStyle(color: AppTheme.textSecondary),
                     filled: true,
                     fillColor: AppTheme.backgroundSecondary,
-                    counterStyle: const TextStyle(color: AppTheme.textSecondary),
+                    counterStyle: const TextStyle(
+                      color: AppTheme.textSecondary,
+                    ),
                     prefixIcon: const Icon(
                       Icons.badge_outlined,
                       color: AppTheme.textSecondary,

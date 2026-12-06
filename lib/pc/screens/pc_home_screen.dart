@@ -176,7 +176,10 @@ class _PcHomeScreenState extends State<PcHomeScreen>
   Future<void> _checkHeroInList() async {
     if (_featuredMovies.isEmpty) return;
     final item = _featuredMovies[_currentHeroIndex];
-    final inList = await _myListService.isInList(item.id, isMovie: item.isMovie);
+    final inList = await _myListService.isInList(
+      item.id,
+      isMovie: item.isMovie,
+    );
     if (mounted) setState(() => _currentHeroInList = inList);
   }
 
@@ -206,7 +209,12 @@ class _PcHomeScreenState extends State<PcHomeScreen>
     });
   }
 
-  void _openPlayer(MediaItem item, {int season = 1, int episode = 1}) {
+  void _openPlayer(
+    MediaItem item, {
+    int season = 1,
+    int episode = 1,
+    bool resumeLatestEpisode = false,
+  }) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -216,6 +224,7 @@ class _PcHomeScreenState extends State<PcHomeScreen>
           season: season,
           episode: episode,
           mediaItem: item,
+          resumeLatestEpisode: resumeLatestEpisode,
         ),
       ),
     ).then((_) => _refreshWatchHistory());
@@ -284,13 +293,15 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                 final item = entry.toMediaItem();
                 return PcWideBackdropCard(
                   item: item,
-                  badgeLabel:
-                      entry.isMovie ? null : 'S${entry.season} • E${entry.episode}',
+                  badgeLabel: entry.isMovie
+                      ? null
+                      : 'S${entry.season} • E${entry.episode}',
                   onTap: () => _openDetails(item),
                   onPlay: () => _openPlayer(
                     item,
                     season: entry.season,
                     episode: entry.episode,
+                    resumeLatestEpisode: true,
                   ),
                   onRemove: () => _removeFromWatchHistory(entry),
                 );
@@ -366,8 +377,9 @@ class _PcHomeScreenState extends State<PcHomeScreen>
   Widget _buildHeroBanner(BuildContext context) {
     if (_featuredMovies.isEmpty) return const SizedBox.shrink();
     final item = _featuredMovies[_currentHeroIndex];
-    final year =
-        item.releaseDate.isNotEmpty ? item.releaseDate.split('-').first : '';
+    final year = item.releaseDate.isNotEmpty
+        ? item.releaseDate.split('-').first
+        : '';
 
     return SizedBox(
       height: 510,
@@ -447,8 +459,9 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                           color: AppTheme.primaryAccent.withValues(alpha: 0.22),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color:
-                                AppTheme.primaryAccent.withValues(alpha: 0.5),
+                            color: AppTheme.primaryAccent.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                         ),
                         child: Text(
@@ -466,9 +479,7 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                       // Title
                       Text(
                         item.title,
-                        style: Theme.of(context)
-                            .textTheme
-                            .displayLarge
+                        style: Theme.of(context).textTheme.displayLarge
                             ?.copyWith(
                               fontSize: 42,
                               fontWeight: FontWeight.bold,
@@ -535,9 +546,7 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                           constraints: const BoxConstraints(maxWidth: 560),
                           child: Text(
                             item.overview,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   color: Colors.white.withValues(alpha: 0.8),
                                   height: 1.55,
@@ -556,7 +565,10 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                         children: [
                           ElevatedButton.icon(
                             onPressed: () => _openPlayer(item),
-                            icon: const Icon(Icons.play_arrow_rounded, size: 24),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 24,
+                            ),
                             label: const Text('Play Now'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppTheme.primaryAccent,
@@ -579,8 +591,9 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                             label: const Text('More Info'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.white,
-                              backgroundColor:
-                                  Colors.white.withValues(alpha: 0.08),
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.08,
+                              ),
                               side: BorderSide(
                                 color: Colors.white.withValues(alpha: 0.2),
                               ),
@@ -608,8 +621,9 @@ class _PcHomeScreenState extends State<PcHomeScreen>
                               foregroundColor: _currentHeroInList
                                   ? AppTheme.primaryAccent
                                   : Colors.white,
-                              backgroundColor:
-                                  Colors.white.withValues(alpha: 0.06),
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.06,
+                              ),
                               side: BorderSide(
                                 color: _currentHeroInList
                                     ? AppTheme.primaryAccent
@@ -761,7 +775,9 @@ class _GenreChipState extends State<_GenreChip> {
           child: Text(
             widget.label,
             style: TextStyle(
-              color: _hovered ? Colors.white : Colors.white.withValues(alpha: 0.85),
+              color: _hovered
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.85),
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),

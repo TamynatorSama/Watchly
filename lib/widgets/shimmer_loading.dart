@@ -23,10 +23,8 @@ class _ShimmerEffectState extends State<ShimmerEffect>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    )..repeat();
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..repeat();
   }
 
   @override
@@ -148,11 +146,8 @@ class HomeShimmer extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: 5,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (_, _) => const ShimmerBox(
-                  width: 130,
-                  height: 195,
-                  borderRadius: 12,
-                ),
+                itemBuilder: (_, _) =>
+                    const ShimmerBox(width: 130, height: 195, borderRadius: 12),
               ),
             ),
             const SizedBox(height: 28),
@@ -438,9 +433,7 @@ class PlayerShimmer extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.65),
               borderRadius: BorderRadius.circular(30),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

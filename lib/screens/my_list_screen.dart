@@ -51,44 +51,38 @@ class _MyListScreenState extends State<MyListScreen> {
         ),
       ),
       body: _isLoading
-          ? const PosterGridShimmer(
-              crossAxisCount: 3,
-              childAspectRatio: 0.65,
-            )
+          ? const PosterGridShimmer(crossAxisCount: 3, childAspectRatio: 0.65)
           : _items.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.bookmark_outline,
-                        size: 64,
-                        color: AppTheme.textSecondary.withValues(alpha: 0.4),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Your list is empty',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Add movies and TV shows to your list\nto watch later.',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.bookmark_outline,
+                    size: 64,
+                    color: AppTheme.textSecondary.withValues(alpha: 0.4),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
+                  const SizedBox(height: 16),
+                  Text(
+                    'Your list is empty',
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  itemCount: _items.length,
-                  itemBuilder: (context, index) {
-                    return _buildListItem(_items[index]);
-                  },
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Add movies and TV shows to your list\nto watch later.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                return _buildListItem(_items[index]);
+              },
+            ),
     );
   }
 
@@ -125,16 +119,21 @@ class _MyListScreenState extends State<MyListScreen> {
                         width: 100,
                         height: 140,
                         color: AppTheme.backgroundSecondary,
-                        child: const Icon(Icons.movie,
-                            color: AppTheme.textSecondary),
+                        child: const Icon(
+                          Icons.movie,
+                          color: AppTheme.textSecondary,
+                        ),
                       ),
                     )
                   : Container(
                       width: 100,
                       height: 140,
                       color: AppTheme.backgroundSecondary,
-                      child: const Icon(Icons.movie,
-                          color: AppTheme.textSecondary, size: 40),
+                      child: const Icon(
+                        Icons.movie,
+                        color: AppTheme.textSecondary,
+                        size: 40,
+                      ),
                     ),
             ),
 
@@ -150,9 +149,9 @@ class _MyListScreenState extends State<MyListScreen> {
                   Text(
                     year.isNotEmpty ? '${item.title} ($year)' : item.title,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -220,10 +219,7 @@ class _MyListScreenState extends State<MyListScreen> {
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: AppTheme.textSecondary,
-          fontSize: 11,
-        ),
+        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11),
       ),
     );
   }

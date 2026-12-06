@@ -16,10 +16,17 @@ create table if not exists public.watch_history (
   release_date text not null default '',
   season integer not null default 1,
   episode integer not null default 1,
+  position_seconds integer not null default 0,
+  duration_seconds integer not null default 0,
   last_watched timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint watch_history_user_media_unique unique (user_id, tmdb_id, is_movie)
 );
+
+-- Added for resume-from-position; safe to re-run on an existing table.
+alter table public.watch_history
+  add column if not exists position_seconds integer not null default 0,
+  add column if not exists duration_seconds integer not null default 0;
 
 create index if not exists watch_history_user_last_watched_idx
   on public.watch_history (user_id, last_watched desc);

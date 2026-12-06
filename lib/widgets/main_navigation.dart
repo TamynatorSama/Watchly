@@ -45,7 +45,11 @@ class _MainNavigationState extends State<MainNavigation> {
                 _buildNavItem(0, Icons.home_outlined, Icons.home_rounded),
                 _buildNavItem(1, Icons.explore_outlined, Icons.explore),
                 _buildNavItem(2, Icons.search_rounded, Icons.search_rounded),
-                _buildNavItem(3, Icons.person_outline_rounded, Icons.person_rounded),
+                _buildNavItem(
+                  3,
+                  Icons.person_outline_rounded,
+                  Icons.person_rounded,
+                ),
               ],
             ),
           ),
@@ -65,7 +69,9 @@ class _MainNavigationState extends State<MainNavigation> {
         height: 40,
         child: Icon(
           isSelected ? activeIcon : icon,
-          color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.4),
+          color: isSelected
+              ? Colors.white
+              : Colors.white.withValues(alpha: 0.4),
           size: 26,
         ),
       ),
