@@ -70,7 +70,18 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     item: widget.mediaItem,
     season: () => _season,
     episode: () => _episode,
+    server: () => _server?.name,
+    onReady: _onVideoReady,
   );
+
+  /// Tries the other server when this one doesn't produce a video.
+  /// Only for the embedded players; Linux / Web can't see the page.
+  late final ServerFallback _fallback = ServerFallback(
+    onTryNext: _tryNextServer,
+    onAllFailed: _showLoadFailed,
+  );
+
+  bool get _embedded => PlatformUtils.isWindows || PlatformUtils.isMacOS;
 
   /// Where the next page load should start playing, in seconds.
   int _startAt = 0;
@@ -112,7 +123,9 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     _startAt =
         entry?.resumePositionFor(season: _season, episode: _episode) ?? 0;
     _saveProgress();
-    final preferred = await preferredFuture;
+    // The server that last played this title, else the user's default.
+    final preferred =
+        StreamServer.fromName(entry?.server) ?? await preferredFuture;
     if (!mounted) return;
     setState(() => _server = preferred);
 
@@ -194,12 +207,7 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
             if (mounted) setState(() => _isLoading = false);
           },
           onWebResourceError: (error) {
-            if (error.isForMainFrame == true && mounted) {
-              setState(() {
-                _isLoading = false;
-                _loadFailed = true;
-              });
-            }
+            if (error.isForMainFrame == true && mounted) _fallback.failed();
           },
           onNavigationRequest: AdGuard.decide,
           onSslAuthError: (error) => error.cancel(),
@@ -228,7 +236,9 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     );
   }
 
-  Future<void> _loadUrl(StreamServer server) async {
+  /// [fresh] is false for an automatic fallback, so the servers already
+  /// tried for this episode aren't tried again.
+  Future<void> _loadUrl(StreamServer server, {bool fresh = true}) async {
     // Reloading or switching server carries on from where playback got to.
     if (_progress.positionSeconds > 0) _startAt = _progress.positionSeconds;
     setState(() {
@@ -242,24 +252,48 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
 
     if (PlatformUtils.isWindows) {
       if (_winReady && _winController != null) {
+        _fallback.start(server, fresh: fresh);
         try {
           await _winController!.loadUrl(url);
         } catch (e) {
-          if (mounted) {
-            setState(() {
-              _isLoading = false;
-              _loadFailed = true;
-            });
-          }
+          if (mounted) _fallback.failed();
         }
       } else {
         setState(() => _isLoading = false);
       }
     } else if (PlatformUtils.isMacOS) {
+      _fallback.start(server, fresh: fresh);
       await _macController?.loadRequest(Uri.parse(url));
     } else {
       setState(() => _isLoading = false);
     }
+  }
+
+  void _tryNextServer(StreamServer next) {
+    if (!mounted) return;
+    final failed = _server?.label ?? 'This server';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text("$failed isn't playing this. Trying ${next.label}…"),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    _loadUrl(next, fresh: false);
+  }
+
+  void _showLoadFailed() {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _loadFailed = true;
+    });
+  }
+
+  void _onVideoReady() {
+    _fallback.ready();
+    if (_loadFailed && mounted) setState(() => _loadFailed = false);
   }
 
   void _setFullScreen(bool fullScreen) {
@@ -319,10 +353,21 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     final server = _server ?? StreamServer.values.first;
     final uri = Uri.parse(_currentUrl(server));
     await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // No playback reports come back from the browser, so launching it is
+    // the only sign this episode and server are being watched.
+    final item = widget.mediaItem;
+    if (item == null) return;
+    WatchHistoryService().addToHistory(
+      item,
+      season: _season,
+      episode: _episode,
+      server: server.name,
+      takeOver: true,
+    );
   }
 
-  /// Starts the next episode from the top. History holds one row per show,
-  /// so the old episode's position is simply replaced.
+  /// Starts the next episode from the top. The episode being left keeps its
+  /// saved position until the new one has played a while.
   void _beginNewVideo() {
     _progress.resetForNewVideo();
     _startAt = 0;
@@ -362,6 +407,9 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
       });
     }
     _saveProgress();
+    // The player moved on by itself: check the new episode plays too.
+    final server = _server;
+    if (server != null && _embedded) _fallback.start(server);
   }
 
   @override
@@ -371,6 +419,7 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
     _winFullScreenSub?.cancel();
     _winMessageSub?.cancel();
     _cursorIdleTimer?.cancel();
+    _fallback.dispose();
     _progress.dispose();
     if (_isFullScreen) {
       _windowChannel

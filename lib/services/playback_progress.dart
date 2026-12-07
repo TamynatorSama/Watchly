@@ -9,7 +9,8 @@ import 'watch_history_service.dart';
 /// Reads where the embedded player is in the video and resumes it there.
 ///
 /// The players are third-party pages, so [script] is injected into them. It
-/// reports `{"t": seconds, "d": duration, "r": reason}` to the app through
+/// reports `{"t": seconds, "d": duration, "r": reason, "p": pathname}` to
+/// the app through
 /// [channelName] (a `JavaScriptChannel` in webview_flutter) or
 /// `chrome.webview.postMessage` (WebView2 on Windows), and seeks to
 /// `window.__watchlyStartAt` once if the player didn't start there itself.
@@ -24,6 +25,27 @@ class PlaybackProgress {
   if (window.__watchlyProgress) return;
   window.__watchlyProgress = true;
 
+  function post(o) {
+    // The page path says which episode a report is about, so the app can
+    // drop late reports from the episode it just left.
+    o.p = location.pathname;
+    var msg = JSON.stringify(o);
+    try {
+      if (window.WatchlyProgress) window.WatchlyProgress.postMessage(msg);
+      else if (window.chrome && window.chrome.webview)
+        window.chrome.webview.postMessage(msg);
+    } catch (e) {}
+  }
+
+  // A video loaded: the server works, even before anything plays.
+  // Once per episode: VidLink fires it on every player event.
+  var readyPath = null;
+  function ready() {
+    if (readyPath === location.pathname) return;
+    readyPath = location.pathname;
+    post({ t: 0, d: 0, r: 'ready' });
+  }
+
   var lastSent = 0;
   function send(t, d, reason) {
     if (!isFinite(t) || t <= 0) return;
@@ -33,12 +55,7 @@ class PlaybackProgress {
     var now = Date.now();
     if (reason === 'tick' && now - lastSent < 4000) return;
     lastSent = now;
-    var msg = JSON.stringify({ t: t, d: isFinite(d) ? d : 0, r: reason });
-    try {
-      if (window.WatchlyProgress) window.WatchlyProgress.postMessage(msg);
-      else if (window.chrome && window.chrome.webview)
-        window.chrome.webview.postMessage(msg);
-    } catch (e) {}
+    post({ t: t, d: isFinite(d) ? d : 0, r: reason });
   }
 
   function resume(v) {
@@ -53,8 +70,11 @@ class PlaybackProgress {
   function hook(v) {
     if (v.__watchlyHooked) return;
     v.__watchlyHooked = true;
-    v.addEventListener('loadedmetadata', function () { resume(v); });
+    v.addEventListener('loadedmetadata', function () { ready(); resume(v); });
     v.addEventListener('timeupdate', function () {
+      // Also here: a player that moves to the next episode in-page may load
+      // the video before the URL changes.
+      ready();
       resume(v);
       send(v.currentTime, v.duration, 'tick');
     });
@@ -63,6 +83,7 @@ class PlaybackProgress {
         send(v.currentTime, v.duration, ev === 'seeked' ? 'seek' : ev);
       });
     });
+    if (v.readyState >= 1) ready();
     resume(v);
   }
 
@@ -79,6 +100,7 @@ class PlaybackProgress {
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (_) { return; } }
     if (!m || m.type !== 'PLAYER_EVENT' || !m.data) return;
     var d = m.data;
+    ready();
     if (typeof d.currentTime !== 'number') return;
     var ev = d.event === 'timeupdate' ? 'tick' : String(d.event || 'tick');
     send(d.currentTime, d.duration, ev);
@@ -110,10 +132,33 @@ class PlaybackReport {
   final int positionSeconds;
   final int durationSeconds;
 
-  /// tick, pause, seek, ended, ...
+  /// tick, pause, seek, ended, ready, ...
   final String reason;
 
-  const PlaybackReport(this.positionSeconds, this.durationSeconds, this.reason);
+  /// Path of the page that sent it, e.g. `/tv/1399/1/2`, or null.
+  final String? path;
+
+  const PlaybackReport(
+    this.positionSeconds,
+    this.durationSeconds,
+    this.reason, {
+    this.path,
+  });
+
+  /// A video loaded on the page; carries no position.
+  bool get isReady => reason == 'ready';
+
+  /// Season and episode from a `/tv/{id}/{season}/{episode}` [path], or
+  /// null for movies and paths in another shape.
+  ({int tmdbId, int season, int episode})? get tvEpisode {
+    final segments = Uri.tryParse(path ?? '')?.pathSegments ?? const [];
+    if (segments.length < 4 || segments[0] != 'tv') return null;
+    final id = int.tryParse(segments[1]);
+    final season = int.tryParse(segments[2]);
+    final episode = int.tryParse(segments[3]);
+    if (id == null || season == null || episode == null) return null;
+    return (tmdbId: id, season: season, episode: episode);
+  }
 
   /// Parses a message from the page, which may arrive as a JSON string or as
   /// an already-decoded map. Returns null for anything malformed.
@@ -129,11 +174,15 @@ class PlaybackReport {
     if (data is! Map) return null;
     final t = data['t'];
     final d = data['d'];
+    final reason = '${data['r'] ?? 'tick'}';
+    final p = data['p'];
+    final path = p is String ? p : null;
+    if (reason == 'ready') return PlaybackReport(0, 0, reason, path: path);
     if (t is! num || !t.isFinite || t <= 0) return null;
     final duration = d is num && d.isFinite && d > 0 ? d.round() : 0;
     // The page is third-party: ignore absurd values (over 24 hours).
     if (t > 86400 || duration > 86400) return null;
-    return PlaybackReport(t.floor(), duration, '${data['r'] ?? 'tick'}');
+    return PlaybackReport(t.floor(), duration, reason, path: path);
   }
 }
 
@@ -145,6 +194,8 @@ class PlaybackProgressTracker with WidgetsBindingObserver {
     required this.item,
     required this.season,
     required this.episode,
+    this.server,
+    this.onReady,
     this.cloudInterval = const Duration(seconds: 30),
     WatchHistoryService? historyService,
   }) : _history = historyService ?? WatchHistoryService() {
@@ -156,6 +207,14 @@ class PlaybackProgressTracker with WidgetsBindingObserver {
   /// Current season/episode, read at save time since the player can move on.
   final int Function() season;
   final int Function() episode;
+
+  /// [StreamServer.name] of the server playing, saved with the position.
+  final String? Function()? server;
+
+  /// Called when the page reports that a video loaded for the current
+  /// episode.
+  final VoidCallback? onReady;
+
   final Duration cloudInterval;
   final WatchHistoryService _history;
 
@@ -176,7 +235,12 @@ class PlaybackProgressTracker with WidgetsBindingObserver {
 
   void handleMessage(Object? message) {
     final report = PlaybackReport.parse(message);
-    if (report == null || item == null) return;
+    if (report == null || !_isForCurrentEpisode(report)) return;
+    if (report.isReady) {
+      onReady?.call();
+      return;
+    }
+    if (item == null) return;
     _position = report.positionSeconds;
     if (report.durationSeconds > 0) _duration = report.durationSeconds;
     _dirty = true;
@@ -187,6 +251,16 @@ class PlaybackProgressTracker with WidgetsBindingObserver {
         now.difference(_lastCloudPush) >= cloudInterval;
     if (pushCloud) _lastCloudPush = now;
     _save(syncToCloud: pushCloud);
+  }
+
+  /// False for reports from a page showing another episode, such as the one
+  /// the player just left, still sending as it unloads.
+  bool _isForCurrentEpisode(PlaybackReport report) {
+    final media = item;
+    final ep = report.tvEpisode;
+    if (media == null || media.isMovie || ep == null) return true;
+    if (ep.tmdbId != media.id) return true;
+    return ep.season == season() && ep.episode == episode();
   }
 
   /// Pushes the latest unsynced position everywhere.
@@ -208,6 +282,7 @@ class PlaybackProgressTracker with WidgetsBindingObserver {
             episode: episode(),
             positionSeconds: _position,
             durationSeconds: _duration,
+            server: server?.call(),
             syncToCloud: syncToCloud,
           )
           .catchError((Object e) => debugPrint('Saving position failed: $e')),

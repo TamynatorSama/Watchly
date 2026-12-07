@@ -55,6 +55,14 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     item: widget.mediaItem,
     season: () => _season,
     episode: () => _episode,
+    server: () => _server?.name,
+    onReady: _onVideoReady,
+  );
+
+  /// Tries the other server when this one doesn't produce a video.
+  late final ServerFallback _fallback = ServerFallback(
+    onTryNext: _tryNextServer,
+    onAllFailed: _showLoadFailed,
   );
 
   /// Where the next page load should start playing, in seconds.
@@ -84,12 +92,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
           onWebResourceError: (WebResourceError error) {
             debugPrint('WebView Error: ${error.description}');
             // Only the page itself failing matters, not an ad or image.
-            if (error.isForMainFrame == true && mounted) {
-              setState(() {
-                _isLoading = false;
-                _loadFailed = true;
-              });
-            }
+            if (error.isForMainFrame == true && mounted) _fallback.failed();
           },
           onNavigationRequest: AdGuard.decide,
           onHttpError: (HttpResponseError error) {
@@ -130,11 +133,14 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     _startAt =
         entry?.resumePositionFor(season: _season, episode: _episode) ?? 0;
     _saveProgress();
-    final server = await serverFuture;
+    // The server that last played this title, else the user's default.
+    final server = StreamServer.fromName(entry?.server) ?? await serverFuture;
     if (mounted) _load(server);
   }
 
-  void _load(StreamServer server) {
+  /// [fresh] is false for an automatic fallback, so the servers already
+  /// tried for this episode aren't tried again.
+  void _load(StreamServer server, {bool fresh = true}) {
     // Reloading or switching server carries on from where playback got to.
     if (_progress.positionSeconds > 0) _startAt = _progress.positionSeconds;
     setState(() {
@@ -150,7 +156,35 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
       autoPlayNext: AppSettingsService.current.autoPlayNext,
       startAtSeconds: _startAt,
     );
+    _fallback.start(server, fresh: fresh);
     _controller.loadRequest(Uri.parse(url));
+  }
+
+  void _tryNextServer(StreamServer next) {
+    if (!mounted) return;
+    final failed = _server?.label ?? 'This server';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text("$failed isn't playing this. Trying ${next.label}…"),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    _load(next, fresh: false);
+  }
+
+  void _showLoadFailed() {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _loadFailed = true;
+    });
+  }
+
+  void _onVideoReady() {
+    _fallback.ready();
+    if (_loadFailed && mounted) setState(() => _loadFailed = false);
   }
 
   void _switchServer(StreamServer server) {
@@ -199,6 +233,9 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     _season = season;
     _episode = episode;
     _saveProgress();
+    // The player moved on by itself: check the new episode plays too.
+    final server = _server;
+    if (server != null) _fallback.start(server);
   }
 
   @override
@@ -210,6 +247,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
   @override
   void dispose() {
     routeObserver.unsubscribe(this);
+    _fallback.dispose();
     _progress.dispose();
     _exitPlayerMode();
     super.dispose();

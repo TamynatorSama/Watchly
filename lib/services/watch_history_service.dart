@@ -20,6 +20,9 @@ class WatchHistoryService {
   static const String _supabaseTable = 'watch_history';
   static const int _maxHistoryItems = 50;
 
+  /// Seconds another episode must play before it replaces the saved one.
+  static const int takeOverSeconds = 30;
+
   /// Incremented whenever watch history is modified locally or synced from
   /// Supabase so Home, Profile, and Settings stay automatically up to date.
   static final ValueNotifier<int> revisionNotifier = ValueNotifier<int>(0);
@@ -98,14 +101,23 @@ class WatchHistoryService {
   /// when the user is signed in and [syncToCloud] is true.
   ///
   /// Without [positionSeconds], a saved position for the same episode (or
-  /// movie) is kept, so opening the player doesn't wipe where you stopped;
-  /// moving to another episode starts it at 0.
+  /// movie) is kept, so opening the player doesn't wipe where you stopped.
+  ///
+  /// A show's row only moves to another episode once that episode has played
+  /// [takeOverSeconds] (or [takeOver] is set, when playback can't be
+  /// tracked); skipping ahead and straight back leaves the row alone. When
+  /// it does move, the old episode's position is kept as the previous one.
+  ///
+  /// [server] is the [StreamServer.name] that played it; null keeps the
+  /// saved one.
   Future<void> addToHistory(
     MediaItem item, {
     int season = 1,
     int episode = 1,
     int? positionSeconds,
     int? durationSeconds,
+    String? server,
+    bool takeOver = false,
     bool syncToCloud = true,
   }) async {
     final settings = await AppSettingsService().loadSettings();
@@ -125,6 +137,10 @@ class WatchHistoryService {
         previous != null &&
         (item.isMovie ||
             (previous.season == season && previous.episode == episode));
+    final otherEpisode = previous != null && !sameVideo;
+    if (otherEpisode && !takeOver && (positionSeconds ?? 0) < takeOverSeconds) {
+      return;
+    }
 
     history.removeWhere(
       (h) => h.tmdbId == item.id && h.isMovie == item.isMovie,
@@ -138,6 +154,15 @@ class WatchHistoryService {
           positionSeconds ?? (sameVideo ? previous.positionSeconds : 0),
       durationSeconds:
           durationSeconds ?? (sameVideo ? previous.durationSeconds : 0),
+      server: server ?? previous?.server,
+      prevSeason: otherEpisode ? previous.season : previous?.prevSeason,
+      prevEpisode: otherEpisode ? previous.episode : previous?.prevEpisode,
+      prevPositionSeconds: otherEpisode
+          ? previous.positionSeconds
+          : previous?.prevPositionSeconds ?? 0,
+      prevDurationSeconds: otherEpisode
+          ? previous.durationSeconds
+          : previous?.prevDurationSeconds ?? 0,
     );
     history.insert(0, newEntry);
 
@@ -197,46 +222,53 @@ class WatchHistoryService {
     }
   }
 
-  /// False once Supabase rejects the position columns (the table predates
-  /// them), so sync keeps working without positions until they're added.
-  static bool _cloudHasPositionColumns = true;
+  /// Columns added after the table was first created. An older table may
+  /// lack them, so sync drops whichever ones Supabase rejects.
+  static const _optionalColumns = [
+    'position_seconds',
+    'duration_seconds',
+    'server',
+    'prev_season',
+    'prev_episode',
+    'prev_position_seconds',
+    'prev_duration_seconds',
+  ];
+  static final Set<String> _missingCloudColumns = {};
 
   static Map<String, dynamic> _cloudRow(WatchHistoryItem item, String userId) {
-    final row = item.toSupabaseRow(userId);
-    if (!_cloudHasPositionColumns) {
-      row
-        ..remove('position_seconds')
-        ..remove('duration_seconds');
-    }
-    return row;
+    return item.toSupabaseRow(userId)
+      ..removeWhere((key, _) => _missingCloudColumns.contains(key));
   }
 
-  /// Upserts rows, retrying once without position columns if the table
-  /// doesn't have them yet.
+  /// Upserts rows, retrying without any optional column the table doesn't
+  /// have yet.
   Future<void> _upsertRows(
     SupabaseClient client,
     List<WatchHistoryItem> items,
     String userId,
   ) async {
-    Future<void> send() => client
-        .from(_supabaseTable)
-        .upsert(
-          items.map((item) => _cloudRow(item, userId)).toList(),
-          onConflict: 'user_id,tmdb_id,is_movie',
+    while (true) {
+      try {
+        await client
+            .from(_supabaseTable)
+            .upsert(
+              items.map((item) => _cloudRow(item, userId)).toList(),
+              onConflict: 'user_id,tmdb_id,is_movie',
+            );
+        return;
+      } on PostgrestException catch (e) {
+        // PostgREST quotes the column: "Could not find the 'server' column".
+        final missing = {
+          for (final c in _optionalColumns)
+            if (e.message.contains("'$c'") || e.message.contains('"$c"')) c,
+        }..removeAll(_missingCloudColumns);
+        if (missing.isEmpty) rethrow;
+        debugPrint(
+          'watch_history lacks $missing; syncing without them. '
+          'Run the ALTER TABLEs in supabase_schema.sql to add them.',
         );
-    try {
-      await send();
-    } on PostgrestException catch (e) {
-      final missingColumn =
-          e.message.contains('position_seconds') ||
-          e.message.contains('duration_seconds');
-      if (!_cloudHasPositionColumns || !missingColumn) rethrow;
-      debugPrint(
-        'watch_history has no position columns yet; syncing without them. '
-        'Run the ALTER TABLE in supabase_schema.sql to enable cross-device resume.',
-      );
-      _cloudHasPositionColumns = false;
-      await send();
+        _missingCloudColumns.addAll(missing);
+      }
     }
   }
 

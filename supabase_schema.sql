@@ -18,6 +18,11 @@ create table if not exists public.watch_history (
   episode integer not null default 1,
   position_seconds integer not null default 0,
   duration_seconds integer not null default 0,
+  server text,
+  prev_season integer,
+  prev_episode integer,
+  prev_position_seconds integer not null default 0,
+  prev_duration_seconds integer not null default 0,
   last_watched timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint watch_history_user_media_unique unique (user_id, tmdb_id, is_movie)
@@ -27,6 +32,15 @@ create table if not exists public.watch_history (
 alter table public.watch_history
   add column if not exists position_seconds integer not null default 0,
   add column if not exists duration_seconds integer not null default 0;
+
+-- Added for per-title server and keeping the previous episode's position;
+-- safe to re-run on an existing table.
+alter table public.watch_history
+  add column if not exists server text,
+  add column if not exists prev_season integer,
+  add column if not exists prev_episode integer,
+  add column if not exists prev_position_seconds integer not null default 0,
+  add column if not exists prev_duration_seconds integer not null default 0;
 
 create index if not exists watch_history_user_last_watched_idx
   on public.watch_history (user_id, last_watched desc);

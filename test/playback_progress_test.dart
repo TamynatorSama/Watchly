@@ -104,19 +104,99 @@ void main() {
       },
     );
 
-    test('resets the position for a different episode', () async {
+    test('skipping to another episode keeps the saved one', () async {
       final service = WatchHistoryService();
       await service.addToHistory(
         _show,
         season: 2,
         episode: 3,
         positionSeconds: 600,
+        durationSeconds: 2400,
       );
       await service.addToHistory(_show, season: 2, episode: 4);
+      await service.addToHistory(
+        _show,
+        season: 2,
+        episode: 4,
+        positionSeconds: 12,
+      );
 
       final entry = await service.getHistoryEntry(7, isMovie: false);
-      expect(entry!.positionSeconds, 0);
+      expect(entry!.episode, 3);
+      expect(entry.resumePositionFor(season: 2, episode: 3), 600);
     });
+
+    test('another episode takes over after 30s, keeping the old one as '
+        'previous', () async {
+      final service = WatchHistoryService();
+      await service.addToHistory(
+        _show,
+        season: 2,
+        episode: 3,
+        positionSeconds: 600,
+        durationSeconds: 2400,
+        server: 'vidy',
+      );
+      await service.addToHistory(
+        _show,
+        season: 2,
+        episode: 4,
+        positionSeconds: 30,
+        durationSeconds: 2500,
+      );
+
+      final entry = await service.getHistoryEntry(7, isMovie: false);
+      expect(entry!.episode, 4);
+      expect(entry.positionSeconds, 30);
+      expect(entry.server, 'vidy');
+      expect(entry.resumePositionFor(season: 2, episode: 3), 600);
+
+      // Going back: episode 3 takes over again, episode 4 becomes previous.
+      await service.addToHistory(
+        _show,
+        season: 2,
+        episode: 3,
+        positionSeconds: 640,
+        server: 'vidLink',
+      );
+      final back = await service.getHistoryEntry(7, isMovie: false);
+      expect(back!.episode, 3);
+      expect(back.server, 'vidLink');
+      expect(back.prevEpisode, 4);
+      expect(back.prevPositionSeconds, 30);
+    });
+
+    test('takeOver moves the row without a position', () async {
+      final service = WatchHistoryService();
+      await service.addToHistory(_show, season: 2, episode: 3);
+      await service.addToHistory(_show, season: 2, episode: 4, takeOver: true);
+      final entry = await service.getHistoryEntry(7, isMovie: false);
+      expect(entry!.episode, 4);
+    });
+  });
+
+  test('server and previous episode survive JSON and Supabase round trips', () {
+    final item = WatchHistoryItem(
+      tmdbId: 7,
+      title: 'Show',
+      voteAverage: 8,
+      releaseDate: '2020-01-01',
+      isMovie: false,
+      season: 2,
+      episode: 4,
+      server: 'vidy',
+      prevSeason: 2,
+      prevEpisode: 3,
+      prevPositionSeconds: 600,
+      prevDurationSeconds: 2400,
+    );
+    for (final copy in [
+      WatchHistoryItem.fromJson(item.toJson()),
+      WatchHistoryItem.fromSupabaseRow(item.toSupabaseRow('u')),
+    ]) {
+      expect(copy.server, 'vidy');
+      expect(copy.resumePositionFor(season: 2, episode: 3), 600);
+    }
   });
 
   group('PlaybackReport.parse', () {
@@ -133,6 +213,78 @@ void main() {
       expect(PlaybackReport.parse({'t': 0}), isNull);
       expect(PlaybackReport.parse({'t': 'x'}), isNull);
       expect(PlaybackReport.parse({'t': 999999}), isNull);
+    });
+  });
+
+  test('tracker drops reports from the episode it left', () async {
+    var episode = 2;
+    var readies = 0;
+    final tracker = PlaybackProgressTracker(
+      item: _show,
+      season: () => 1,
+      episode: () => episode,
+      server: () => 'vidy',
+      onReady: () => readies++,
+    );
+    tracker.handleMessage('{"t":0,"r":"ready","p":"/tv/7/1/2"}');
+    tracker.handleMessage('{"t":95,"d":1800,"r":"pause","p":"/tv/7/1/2"}');
+    episode = 3;
+    tracker.resetForNewVideo();
+    // Episode 2's page unloading after the switch.
+    tracker.handleMessage('{"t":1790,"d":1800,"r":"pause","p":"/tv/7/1/2"}');
+    tracker.handleMessage('{"t":0,"r":"ready","p":"/tv/7/1/2"}');
+    expect(tracker.positionSeconds, 0);
+    expect(readies, 1);
+    tracker.handleMessage('{"t":0,"r":"ready","p":"/tv/7/1/3"}');
+    expect(readies, 2);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    tracker.dispose();
+
+    final entry = await WatchHistoryService().getHistoryEntry(
+      7,
+      isMovie: false,
+    );
+    expect(entry!.episode, 2);
+    expect(entry.positionSeconds, 95);
+    expect(entry.server, 'vidy');
+  });
+
+  group('ServerFallback', () {
+    const timeout = Duration(milliseconds: 30);
+    Future<void> wait() =>
+        Future<void>.delayed(const Duration(milliseconds: 60));
+
+    test('tries the other server once, then gives up', () async {
+      final tried = <StreamServer>[];
+      var gaveUp = false;
+      late ServerFallback fallback;
+      fallback = ServerFallback(
+        timeout: timeout,
+        onTryNext: (s) {
+          tried.add(s);
+          fallback.start(s, fresh: false);
+        },
+        onAllFailed: () => gaveUp = true,
+      );
+      fallback.start(StreamServer.vidLink);
+      await wait();
+      expect(tried, [StreamServer.vidy]);
+      await wait();
+      expect(gaveUp, isTrue);
+      expect(tried, [StreamServer.vidy]);
+      fallback.dispose();
+    });
+
+    test('a ready video stops the timer', () async {
+      var moved = false;
+      final fallback = ServerFallback(
+        timeout: timeout,
+        onTryNext: (_) => moved = true,
+        onAllFailed: () => moved = true,
+      )..start(StreamServer.vidLink);
+      fallback.ready();
+      await wait();
+      expect(moved, isFalse);
     });
   });
 
