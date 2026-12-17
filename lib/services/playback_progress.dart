@@ -120,6 +120,11 @@ class PlaybackProgress {
       'if (!window.__watchlyStartAtSet) { window.__watchlyStartAtSet = true; '
       'window.__watchlyStartAt = ${seconds > 0 ? seconds : 0}; }';
 
+  /// Drops a resume seek that hasn't happened yet. Run when the player moves
+  /// to another episode inside the same page, so the old episode's saved time
+  /// can't be applied to the new one.
+  static const cancelStartAt = 'window.__watchlyStartAt = 0;';
+
   /// What to inject on each page event: the resume point first, so the
   /// progress script holds back early ticks until it has seeked.
   static String injection(int startAtSeconds) =>

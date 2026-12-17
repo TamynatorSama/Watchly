@@ -371,6 +371,12 @@ class _PcPlayerScreenState extends State<PcPlayerScreen> {
   void _beginNewVideo() {
     _progress.resetForNewVideo();
     _startAt = 0;
+    _winController
+        ?.executeScript(PlaybackProgress.cancelStartAt)
+        .catchError((_) {});
+    _macController
+        ?.runJavaScript(PlaybackProgress.cancelStartAt)
+        .catchError((_) {});
   }
 
   void _saveProgress() {

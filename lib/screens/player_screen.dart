@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -51,6 +53,72 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
   bool _isLoading = true;
   bool _loadFailed = false;
 
+  // Back/server buttons fade out after a few seconds; a tap brings them back.
+  static const _controlsTimeout = Duration(seconds: 4);
+  static const _tapChannel = 'WatchlyTap';
+  bool _controlsVisible = true;
+  Timer? _hideTimer;
+
+  /// Locked: a full-screen layer eats every touch except the padlock.
+  bool _locked = false;
+
+  /// The server menu is a route pushed over the player; it must not be
+  /// mistaken for leaving the player (which would force portrait).
+  bool _menuOpen = false;
+
+  /// Playback starts in landscape; the rotate button switches to portrait.
+  bool _portrait = false;
+
+  /// Reports taps inside the page (top frame only; cross-origin iframes
+  /// can't be seen, so the corner tap zone is the fallback).
+  static const _tapScript = '''
+(function () {
+  if (window.__watchlyTap) return;
+  window.__watchlyTap = true;
+  // One message per tap: a touch that doesn't move, or a click that
+  // isn't the follow-up of a touch we already reported.
+  var last = 0, sx = 0, sy = 0, moved = false;
+  var send = function () {
+    last = Date.now();
+    try { $_tapChannel.postMessage('tap'); } catch (e) {}
+  };
+  window.addEventListener('touchstart', function (e) {
+    var t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; moved = false;
+  }, true);
+  window.addEventListener('touchmove', function (e) {
+    var t = e.touches[0];
+    if (Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) moved = true;
+  }, true);
+  window.addEventListener('touchend', function () {
+    if (!moved) send();
+  }, true);
+  window.addEventListener('click', function () {
+    if (Date.now() - last > 600) send();
+  }, true);
+})();
+''';
+
+  /// A tap on the video: show the buttons, or hide them if already showing.
+  void _toggleControls() {
+    if (_controlsVisible) {
+      _hideTimer?.cancel();
+      if (mounted) setState(() => _controlsVisible = false);
+    } else {
+      _showControls();
+    }
+  }
+
+  void _showControls() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(_controlsTimeout, () {
+      if (mounted) setState(() => _controlsVisible = false);
+    });
+    if (!_controlsVisible && mounted) {
+      setState(() => _controlsVisible = true);
+    }
+  }
+
   late final PlaybackProgressTracker _progress = PlaybackProgressTracker(
     item: widget.mediaItem,
     season: () => _season,
@@ -75,6 +143,10 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
+      ..addJavaScriptChannel(
+        _tapChannel,
+        onMessageReceived: (_) => _toggleControls(),
+      )
       ..addJavaScriptChannel(
         PlaybackProgress.channelName,
         onMessageReceived: (m) => _progress.handleMessage(m.message),
@@ -114,6 +186,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
       platform.setMediaPlaybackRequiresUserGesture(false);
     }
 
+    _showControls();
     _start();
   }
 
@@ -194,6 +267,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
 
   void _injectScripts() {
     _controller.runJavaScript(AdGuard.script).catchError((_) {});
+    _controller.runJavaScript(_tapScript).catchError((_) {});
     _controller
         .runJavaScript(PlaybackProgress.injection(_startAt))
         .catchError((_) {});
@@ -230,6 +304,9 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     debugPrint('Episode changed: S$season E$episode');
     _progress.resetForNewVideo();
     _startAt = 0;
+    _controller
+        .runJavaScript(PlaybackProgress.cancelStartAt)
+        .catchError((_) {});
     _season = season;
     _episode = episode;
     _saveProgress();
@@ -247,6 +324,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
   @override
   void dispose() {
     routeObserver.unsubscribe(this);
+    _hideTimer?.cancel();
     _fallback.dispose();
     _progress.dispose();
     _exitPlayerMode();
@@ -271,15 +349,20 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
 
   @override
   void didPushNext() {
+    if (_menuOpen) return;
     _exitPlayerMode();
   }
 
-  /// Force landscape and hide system UI
+  /// Apply the player's orientation (landscape by default) and hide system UI
   void _enterPlayerMode() {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeRight,
-      DeviceOrientation.landscapeLeft,
-    ]);
+    SystemChrome.setPreferredOrientations(
+      _portrait
+          ? [DeviceOrientation.portraitUp]
+          : [
+              DeviceOrientation.landscapeRight,
+              DeviceOrientation.landscapeLeft,
+            ],
+    );
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
@@ -295,7 +378,7 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: true,
+      canPop: !_locked,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
           _exitPlayerMode();
@@ -314,32 +397,66 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
             // Loading Shimmer
             if (_isLoading) const Positioned.fill(child: PlayerShimmer()),
 
-            // Back + server buttons - always visible in both orientations
+            // Tap zone to bring the buttons back when they're hidden.
+            if (!_controlsVisible && !_locked)
+              Positioned(
+                top: 0,
+                left: 0,
+                width: 160,
+                height: 90,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _showControls,
+                ),
+              ),
+
+            // While locked, swallow all touches (a tap just reveals the padlock).
+            if (_locked)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleControls,
+                ),
+              ),
+
+            // Back + server buttons: fade out after a few seconds.
             Positioned(
               top: 16,
               left: 16,
               child: SafeArea(
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.6),
-                          shape: BoxShape.circle,
+                child: IgnorePointer(
+                  ignoring: !_controlsVisible,
+                  child: AnimatedOpacity(
+                    opacity: _controlsVisible ? 1 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: Row(
+                      children: [
+                        if (!_locked) ...[
+                          _circleButton(
+                            Icons.arrow_back,
+                            () => Navigator.pop(context),
+                          ),
+                          const SizedBox(width: 10),
+                          _buildServerButton(),
+                          const SizedBox(width: 10),
+                          _circleButton(
+                            _portrait
+                                ? Icons.stay_current_landscape
+                                : Icons.stay_current_portrait,
+                            _toggleOrientation,
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        _circleButton(
+                          _locked ? Icons.lock : Icons.lock_open,
+                          () {
+                            setState(() => _locked = !_locked);
+                            _showControls();
+                          },
                         ),
-                        child: const Icon(
-                          Icons.arrow_back,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    _buildServerButton(),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -349,12 +466,45 @@ class _PlayerScreenState extends State<PlayerScreen> with RouteAware {
     );
   }
 
+  void _toggleOrientation() {
+    setState(() => _portrait = !_portrait);
+    _enterPlayerMode();
+    _showControls();
+  }
+
+  Widget _circleButton(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, color: Colors.white, size: 22),
+      ),
+    );
+  }
+
   Widget _buildServerButton() {
     final current = _server;
     return PopupMenuButton<StreamServer>(
       tooltip: 'Switch server',
       color: AppTheme.backgroundSecondary,
-      onSelected: _switchServer,
+      onOpened: () {
+        _menuOpen = true;
+        _hideTimer?.cancel(); // keep the buttons while the menu is open
+      },
+      onCanceled: () {
+        _menuOpen = false;
+        _showControls();
+      },
+      onSelected: (server) {
+        _menuOpen = false;
+        _showControls();
+        _switchServer(server);
+      },
       itemBuilder: (context) => [
         for (final server in StreamServer.values)
           PopupMenuItem(
